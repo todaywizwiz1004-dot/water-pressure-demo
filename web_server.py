@@ -17,7 +17,8 @@ from surge_demo import PIPE_LENGTH_M, SAMPLE_RATE_HZ, WAVE_SPEED_MPS, locate_sur
 
 WEB = Path(__file__).with_name("web")
 FILES = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
-         "/style.css": ("style.css", "text/css")}
+         "/style.css": ("style.css", "text/css"),
+         "/guide-mascot.webp": ("guide-mascot.webp", "image/webp")}
 SENSOR_IDS = {sensor["sensor_id"] for sensor in config.SENSORS}
 
 
@@ -90,7 +91,7 @@ def history(query):
 class Handler(BaseHTTPRequestHandler):
     def send_data(self, body, content_type, status=200):
         self.send_response(status)
-        self.send_header("Content-Type", f"{content_type}; charset=utf-8")
+        self.send_header("Content-Type", content_type if content_type.startswith("image/") else f"{content_type}; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")

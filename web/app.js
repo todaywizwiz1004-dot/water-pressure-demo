@@ -66,11 +66,20 @@ function element(tag, text, className) {
   return node;
 }
 function metrics(id, values) {
-  $(id).replaceChildren(...values.map(([label, value, alert]) => {
-    const group = element("div", null, alert ? "alert" : "");
-    group.append(element("dt", label), element("dd", value));
-    return group;
-  }));
+  const list = $(id);
+  if (!list.children.length) {
+    for (const [label, , , guide] of values) {
+      const group = element("div");
+      group.append(element("dt", label), element("dd"));
+      if (guide) { group.dataset.guide = guide; group.tabIndex = 0; }
+      list.append(group);
+    }
+  }
+  values.forEach(([, value, alert], index) => {
+    const group = list.children[index];
+    group.classList.toggle("alert", Boolean(alert));
+    group.lastElementChild.textContent = value;
+  });
 }
 const time = (value) => value?.slice(11, 19) || "—";
 const seconds = (value) => Date.parse(value + "+09:00") / 1000;
@@ -184,7 +193,7 @@ function renderLive() {
   const counts = [0,0,0];
   sensors.forEach((item) => { const i = statusIndex(item.status); if (i >= 0) counts[i]++; });
   const labels = ["정상", "경고", "통신 두절"];
-  metrics("metrics", [["전체 센서", sensors.length], ...labels.map((label, i) => [label, counts[i], i > 0 && counts[i]])]);
+  metrics("metrics", [["전체 센서", sensors.length, false, "total"], ...labels.map((label, i) => [label, counts[i], i > 0 && counts[i], ["normal", "warning", "offline"][i]])]);
   const total = sensors.length || 1;
   const normal = counts[0] / total * 100;
   const warn = normal + counts[1] / total * 100;
@@ -247,6 +256,7 @@ function renderSensorMap(sensors) {
         icon: leaflet.divIcon({html: tag, className: "sensor-icon", iconSize: [42, 25], iconAnchor: [21, 12]}),
         title: `${sensor.name} 압력 추이 보기`
       }).bindTooltip(label).addTo(sensorMap);
+      pin.getElement().dataset.guide = "mapPin";
       pin.getElement().setAttribute("aria-label", `${sensor.name} 압력 추이 보기`);
       const selectSensor = () => {
         $("sensor").value = sensor.sensor_id;
@@ -288,9 +298,9 @@ async function showSurge() {
   try {
     const r = await api(`/api/surge?source=${source}`);
     if (surgeRequest !== current) return;
-    metrics("surge-metrics", [["추정 위치", `${r.estimated_m.toFixed(1)} m`],
-      ["감지 시간차", `${Math.abs(r.arrival_a_ms-r.arrival_b_ms)} ms`],
-      ["모의 위치와 차이", `${Math.abs(r.source-r.estimated_m).toFixed(1)} m`]]);
+    metrics("surge-metrics", [["추정 위치", `${r.estimated_m.toFixed(1)} m`, false, "estimated"],
+      ["감지 시간차", `${Math.abs(r.arrival_a_ms-r.arrival_b_ms)} ms`, false, "delay"],
+      ["모의 위치와 차이", `${Math.abs(r.source-r.estimated_m).toFixed(1)} m`, false, "error"]]);
     $("pipe").querySelector("i").style.left = `${r.estimated_m/r.length*100}%`;
     $("pipe").querySelector("b").style.left = `${r.source/r.length*100}%`;
     $("surge-description").textContent = `A ${r.arrival_a_ms} ms · B ${r.arrival_b_ms} ms · ${r.rate} Hz, ${r.speed} m/s 가정. 단일 가상 관로 결과입니다.`;
@@ -378,3 +388,119 @@ window.addEventListener("hashchange", () => navigate());
 window.addEventListener("resize", () => plots.forEach((draw) => draw()));
 navigate();
 refresh();
+
+const guideContent = {
+  live: ["실시간 관제", "가상 센서의 현재 압력과 통신 상태를 보는 화면이에요."],
+  surge: ["수충격 위치 추정", "두 센서에 압력파가 도착한 시각을 비교해서 충격이 시작된 위치를 추정해요."],
+  history: ["기록 조회", "과거 압력 변화와 그때 발생한 알림을 찾아볼 수 있어요."],
+  clock: ["화면 갱신 시각", "서버에서 관제 데이터를 읽어 온 한국 시각이에요. 센서가 마지막으로 데이터를 보낸 시각은 센서별 상태에서 확인해 주세요."],
+  total: ["전체 센서", "이 화면에서 감시하는 가상 압력 센서의 수예요."],
+  normal: ["정상", "최근 데이터가 들어오고, 현재 적용되는 압력 경고가 없는 센서예요."],
+  warning: ["경고", "압력이 정상 범위를 벗어났거나, 짧은 시간에 크게 변한 센서예요."],
+  offline: ["통신 두절", "정해진 시간 동안 데이터가 들어오지 않은 센서예요. 화면에 남은 압력은 마지막 측정값이에요."],
+  pressure: ["압력 추이", "선은 시간에 따른 압력이고, 청록색 영역은 정상 범위예요. 붉은 점은 이상 측정값, 끊어진 구간은 빠진 데이터예요."],
+  sensor: ["그래프에서 볼 센서", "측정 지점을 고르면 그 센서의 최근 압력만 그래프에 표시돼요."],
+  distribution: ["센서 상태 분포", "원 가운데 숫자는 전체 중 정상인 센서 수예요. 범례에서 경고와 통신 두절 건수를 확인할 수 있어요."],
+  map: ["부천시 센서 지도", "부천시 지도에 시연용 센서를 표시했어요. 마커를 선택하면 해당 센서의 압력 그래프로 이동해요."],
+  mapPin: ["지도 센서 마커", "색은 현재 상태를 뜻해요. 청록은 정상, 주황은 경고, 회색은 통신 두절이에요. 선택하면 해당 센서의 압력을 볼 수 있어요."],
+  sensors: ["센서별 상태", "센서마다 마지막 압력과 수신 시각을 보여줘요. 통신이 끊겼거나 경고가 있는 센서가 위에 나와요."],
+  events: ["알림 내역", "발생 시각은 이상이 생긴 때, 수신 시각은 서버가 확인한 때예요. 통신 복구 후 밀린 데이터가 들어오면 두 시각이 다를 수 있어요."],
+  source: ["발생 위치", "가상 관로에서 수충격이 시작될 곳을 정해요. 숫자는 센서 A에서부터의 거리예요."],
+  estimated: ["추정 위치", "두 센서의 감지 시간차와 가정한 압력파 속도로 계산한 위치예요. 센서 A에서부터 잰 거리예요."],
+  delay: ["감지 시간차", "센서 A와 B가 같은 압력파를 감지한 시각의 차이예요. 1,000ms는 1초예요."],
+  error: ["모의 위치와 차이", "직접 설정한 발생 위치와 계산한 추정 위치가 몇 미터 차이 나는지 보여줘요."],
+  pipe: ["가상 관로", "선 양 끝에 센서 A와 B가 있어요. 채운 점은 추정 위치, 테두리만 있는 원은 직접 설정한 발생 위치예요."],
+  waves: ["센서별 모의 압력파", "청록색은 센서 A, 파란색은 센서 B의 파형이에요. 각 파형의 점은 센서에서 압력 변화를 처음 감지한 시각이에요."],
+  start: ["시작 시각", "이 한국 시각부터 측정값과 알림을 찾아요."],
+  end: ["종료 시각", "이 한국 시각까지 기록을 찾아요. 시작 시각보다 뒤로 설정해 주세요."],
+  historySensor: ["조회할 센서", "한 지점만 골라 보거나 전체 센서의 기록을 비교할 수 있어요."],
+  search: ["기록 조회 실행", "선택한 기간과 센서에 맞춰 압력 그래프와 해당 기간의 알림을 불러와요."],
+  csv: ["CSV 다운로드", "조회한 센서의 원본 측정값을 엑셀에서 열 수 있는 CSV 파일로 받아요."],
+  historyChart: ["과거 압력 추이", "선택한 기간의 압력을 시간순으로 볼 수 있어요. 긴 기간은 화면이 읽기 쉽도록 일정 간격으로 평균을 내요."],
+  demo: ["시연 도구", "가상 센서에서 수충격이나 통신 두절을 일으켜 관제 화면이 어떻게 반응하는지 볼 수 있어요."],
+  demoSensor: ["시연 대상 센서", "상황을 재현할 가상 센서를 한 곳 선택해요."],
+  hammer: ["수충격 시연", "선택한 가상 센서에서 급격한 압력 변화를 만들어 그래프와 경고를 확인해요."],
+  outage: ["통신 두절 시연", "선택한 가상 센서가 잠시 데이터를 보내지 않게 해요. 화면에서 두절과 복구를 확인할 수 있어요."]
+};
+
+function setupGuide() {
+  const avatar = $("guide-toggle");
+  const guide = $("guide");
+  const bubble = $("guide-bubble");
+  const dialog = $("demo");
+
+  function show(key) {
+    const content = guideContent[key];
+    if (!content) return;
+    const [title, body] = content;
+    if (bubble.hidden || $("guide-title").textContent !== title) {
+      $("guide-title").textContent = title;
+      $("guide-text").textContent = body;
+      avatar.classList.remove("is-speaking");
+      void avatar.offsetWidth;
+      avatar.classList.add("is-speaking");
+    }
+    bubble.hidden = false;
+    avatar.setAttribute("aria-expanded", "true");
+  }
+  function hide() {
+    bubble.hidden = true;
+    avatar.classList.remove("is-speaking");
+    avatar.setAttribute("aria-expanded", "false");
+  }
+  for (const type of ["pointerover", "focusin"]) {
+    document.addEventListener(type, (event) => {
+      const target = event.target.closest("[data-guide]");
+      if (!target) return;
+      if (type === "pointerover" && (event.pointerType === "touch" || event.relatedTarget?.closest?.("[data-guide]") === target)) return;
+      show(target.dataset.guide);
+    });
+  }
+  document.querySelectorAll(".rail a").forEach((link) => {
+    link.addEventListener("click", () => show(link.dataset.guide || "live"));
+  });
+  avatar.addEventListener("animationend", () => avatar.classList.remove("is-speaking"));
+  avatar.addEventListener("click", () => {
+    if (!bubble.hidden) { hide(); return; }
+    show(dialog.open ? "demo" : document.querySelector(".page:not([hidden])").id);
+  });
+  $("guide-close").addEventListener("click", () => { hide(); avatar.focus(); });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !dialog.open) hide();
+  });
+  $("demo-open").addEventListener("click", () => { dialog.append(guide); show("demo"); });
+  dialog.addEventListener("close", () => { document.body.append(guide); hide(); });
+
+  // Streamlit 프레임이 길어도 현재 브라우저에서 보이는 오른쪽 아래에 안내를 둡니다.
+  function positionGuide() {
+    let owner = window;
+    let top = 0;
+    let bottom = window.innerHeight;
+    try {
+      while (owner !== owner.parent && owner.frameElement) {
+        top += owner.frameElement.getBoundingClientRect().top;
+        owner = owner.parent;
+        bottom = Math.min(bottom, owner.innerHeight - top);
+      }
+    } catch { /* 접근할 수 없는 부모 프레임은 브라우저가 정한 범위를 사용합니다. */ }
+    guide.style.setProperty("--guide-bottom", `${Math.max(0, window.innerHeight - bottom)}px`);
+  }
+
+  let frame = 0;
+  function requestPosition() {
+    if (frame) return;
+    frame = requestAnimationFrame(() => { frame = 0; positionGuide(); });
+  }
+  let owner = window;
+  try {
+    for (;;) {
+      owner.addEventListener("scroll", requestPosition, {capture: true, passive: true});
+      owner.addEventListener("resize", requestPosition);
+      if (owner === owner.parent || !owner.frameElement) break;
+      owner = owner.parent;
+    }
+  } catch { /* 다른 출처의 프레임에는 이벤트를 연결할 수 없습니다. */ }
+  requestPosition();
+}
+
+setupGuide();

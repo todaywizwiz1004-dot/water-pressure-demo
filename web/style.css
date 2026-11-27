@@ -29,3 +29,51 @@ main{max-width:1410px;margin:auto;padding:23px 36px 36px 112px}.top,.title,.pane
 
 .sensor-map .leaflet-tile-pane { filter: invert(.9) hue-rotate(180deg) saturate(.52) brightness(.86); }
 @media (pointer: coarse) { .sensor-map.leaflet-container { touch-action: pan-y; } }
+
+.guide {
+  position: fixed;
+  right: clamp(14px, 3vw, 40px);
+  bottom: calc(14px + var(--guide-bottom, 0px));
+  z-index: 1100;
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  max-width: calc(100% - 28px);
+}
+.guide-bubble {
+  position: relative;
+  width: min(290px, calc(100vw - 94px));
+  padding: 13px 31px 13px 14px;
+  color: #e5eef6;
+  background: #182936;
+  border: 1px solid #426473;
+  border-radius: 14px 14px 3px 14px;
+  box-shadow: 0 10px 30px #04090e80;
+}
+.guide-bubble strong { font-size: 14px; color: #8ceee4; }
+.guide-bubble p { color: #d6e5ef; font-size: 13px; margin-top: 4px; }
+.guide-close {
+  position: absolute; top: 3px; right: 3px; width: 27px; height: 27px;
+  padding: 0; color: #d6e5ef; background: transparent; font-size: 19px; line-height: 1;
+}
+.guide-avatar {
+  display: grid; place-items: center; flex: 0 0 54px; height: 54px;
+  padding: 1px; border: 1px solid #4a8589; border-radius: 50%;
+  background: #15343d; box-shadow: 0 8px 22px #04090e66;
+}
+.guide-face {
+  display: block;
+  width: 36px;
+  height: 48px;
+  background: url("guide-mascot.webp") 0 0 / 300% 100% no-repeat;
+}
+.guide-avatar.is-speaking .guide-face { animation: guide-speech 1.55s steps(1, end); }
+@keyframes guide-speech {
+  0%, 19%, 39%, 62%, 82%, 100% { background-position: 0 0; }
+  9%, 29%, 46%, 72%, 92% { background-position: 50% 0; }
+  53% { background-position: 100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-avatar.is-speaking .guide-face { animation: none; }
+}
+[data-guide][tabindex]:focus-visible { outline: 2px solid #68dcd1; outline-offset: 3px; }
