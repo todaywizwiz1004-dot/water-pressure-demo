@@ -603,6 +603,7 @@ function guideReading(key, target) {
 function setupGuide() {
   const avatar = $("guide-toggle");
   const guide = $("guide");
+  if (bridge && location.hostname.endsWith(".streamlit.app")) guide.classList.add("guide-hosted");
   const bubble = $("guide-bubble");
   const dialog = $("demo");
   const sensorDialog = $("sensor-detail");

@@ -124,7 +124,7 @@ main{max-width:1410px;margin:auto;padding:23px 36px 36px 112px}.top,.title,.pane
     position: relative;
     isolation: isolate;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(255px, 300px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
     grid-template-rows: minmax(363px, 1fr) auto;
     grid-template-areas: "distribution sensors" "pressure events";
     align-items: start;
@@ -180,12 +180,11 @@ main{max-width:1410px;margin:auto;padding:23px 36px 36px 112px}.top,.title,.pane
   #live[data-layout="map"] .distribution .donut { width: 84px; margin: 8px auto; }
   #live[data-layout="map"] .distribution .donut strong { font-size: 18px; }
   #live[data-layout="map"] .distribution .legend { gap: 4px 8px; }
-  #live[data-layout="map"] [data-guide="sensors"].panel { grid-area: sensors; }
+  #live[data-layout="map"] [data-guide="sensors"].panel { grid-area: sensors; width: min(100%, 300px); justify-self: end; }
   #live[data-layout="map"] [data-guide="pressure"].panel { grid-area: pressure; align-self: end; width: min(100%, 460px); }
   #live[data-layout="map"] #pressure { height: 163px; }
-  #live[data-layout="map"] [data-guide="events"].panel { grid-area: events; align-self: end; }
+  #live[data-layout="map"] [data-guide="events"].panel { grid-area: events; align-self: end; justify-self: end; width: min(100%, 660px); }
   #live[data-layout="map"] #events .table { max-height: 180px; }
-  #live[data-layout="map"] #events table { min-width: 540px; }
   #live[data-layout="map"] .sensor-map .leaflet-control-attribution { margin-right: 320px; }
 }
 
@@ -210,16 +209,20 @@ main{max-width:1410px;margin:auto;padding:23px 36px 36px 112px}.top,.title,.pane
 .guide-avatar { width: 54px; }
 
 .guide-idle { color: var(--muted); font-size: 13px; }
-main:has(> .guide) { padding-bottom: 104px; }
-main:has(> .guide-shown) { padding-bottom: 152px; }
+main:has(> .guide) { padding-bottom: 52px; }
+main:has(> .guide-shown) { padding-bottom: 100px; }
 main > .guide {
   position: fixed;
-  inset: auto 18px calc(54px + var(--guide-bottom, 0px)) auto;
+  --guide-right: 18px;
+  --guide-left-limit: 94px;
+  inset: auto var(--guide-right) var(--guide-bottom, 0px) auto;
   z-index: 1100;
-  width: auto;
+  width: max-content;
+  max-width: calc(100% - var(--guide-left-limit) - var(--guide-right));
   margin: 0;
 }
-main > .guide.guide-shown { left: 94px; pointer-events: none; }
+main > .guide.guide-hosted { --guide-right: 150px; }
+main > .guide.guide-shown { pointer-events: none; }
 .guide.guide-shown {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -240,11 +243,21 @@ main > .guide.guide-shown { left: 94px; pointer-events: none; }
 }
 .guide-idle { padding-right: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .guide-controls { grid-area: controls; justify-items: center; pointer-events: auto; }
-.guide-line { overflow-x: auto; white-space: nowrap; scrollbar-width: thin; }
+.guide-line { min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: thin; }
 .guide-line p { display: inline; margin: 0 2px 0 8px; }
 .guide-restore { justify-self: end; }
 dialog > .guide { width: 100%; }
 @media (max-width: 800px) {
-  main > .guide { right: 12px; }
-  main > .guide.guide-shown { left: 12px; }
+  main > .guide { --guide-right: 12px; --guide-left-limit: 12px; }
+  main > .guide.guide-hosted { --guide-right: min(150px, 30vw); }
+}
+
+#events .table { overflow-x: hidden; }
+#events table { table-layout: fixed; width: 100%; }
+#events th, #events td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+#events th:nth-child(1), #events th:nth-child(5) { width: 15%; }
+#events th:nth-child(2), #events th:nth-child(3) { width: 17%; }
+#events td:nth-child(1), #events td:nth-child(5) { font-variant-numeric: tabular-nums; }
+@media (max-width: 540px) {
+  #events th, #events td { padding: 6px 4px; font-size: 11px; }
 }
