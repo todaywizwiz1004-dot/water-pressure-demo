@@ -8,6 +8,7 @@ import os
 import threading
 import traceback
 from html import escape
+from inspect import signature
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -63,16 +64,17 @@ st.markdown(
     """
     <style>
     .stale-element, [data-stale="true"] { opacity: 1 !important; transition: none !important; }
-    .block-container { max-width: 1360px; padding-top: 2.65rem; }
+    .block-container { max-width: 1280px; padding-top: 2.35rem; }
     .block-container h1 {
         font-size: clamp(1.6rem, 3vw, 2.25rem); letter-spacing: -.045em; padding: 0;
     }
     .block-container h3 { font-size: 1.1rem; letter-spacing: -.025em; }
-    [data-testid="stVerticalBlockBorderWrapper"],
-    [data-testid="stVerticalBlockBorderWrapper"] > div { min-width: 0; }
-    [data-testid="stMain"] [data-testid="stVerticalBlock"][style*="border"] {
-        background: #fff; border-radius: 14px;
+    [class*="st-key-panel_"] {
+        background: #ffffff;
+        border-radius: 12px;
+        box-shadow: 0 3px 12px rgba(38, 53, 104, .07);
     }
+    [data-testid="stTabs"] [role="tab"] { font-weight: 650; }
     .network-summary {
         display: flex; align-items: center; justify-content: space-between; gap: .7rem 1.4rem;
         flex-wrap: wrap; padding: .15rem 0 .85rem; border-bottom: 1px solid #dce4eb;
@@ -153,6 +155,37 @@ def draw_network_summary(status_df, now):
     )
 
 
+def dashboard_panel(key):
+    """이름을 지원하는 Streamlit에서는 패널 전용 스타일을 적용합니다."""
+    options = {"key": key} if "key" in signature(st.container).parameters else {}
+    return st.container(border=True, **options)
+
+
+def draw_sensor_distribution(status_df):
+    counts = status_df["status"].value_counts()
+    statuses = [rules.ST_NORMAL, rules.ST_WARNING, rules.ST_OFFLINE]
+    values = [int(counts.get(status, 0)) for status in statuses]
+    if not sum(values):
+        st.info("표시할 센서가 없습니다.")
+        return
+    figure = go.Figure(go.Pie(
+        labels=statuses, values=values, hole=.72, sort=False, textinfo="none",
+        marker=dict(colors=["#2947DD", "#C44456", "#8896B3"], line=dict(color="white", width=2)),
+        hovertemplate="%{label} · %{value}개<extra></extra>",
+    ))
+    figure.add_annotation(
+        x=.5, y=.5, xref="paper", yref="paper", showarrow=False,
+        text=f"<b>{values[0]}/{sum(values)}</b><br><span style='font-size:12px'>정상</span>",
+        font=dict(size=25, color="#192548"),
+    )
+    figure.update_layout(
+        height=304, margin=dict(l=12, r=12, t=8, b=8),
+        paper_bgcolor="#ffffff", font=dict(color="#354164"),
+        legend=dict(orientation="h", x=.5, xanchor="center", y=-.05, yanchor="top"),
+    )
+    st.plotly_chart(figure, key="sensor_distribution", config={"displayModeBar": False})
+
+
 # ═══════════════ 2단계: 센서 위치 지도 ═══════════════
 def draw_map(status_df):
     fig = go.Figure()
@@ -204,13 +237,13 @@ def draw_sensor_table(status_df):
 
 
 # ═══════════════ 3단계: 압력 그래프 (실시간·기록 조회 공용) ═══════════════
-LINE_COLORS = ["#155F91", "#9D5C18", "#147965", "#7154A4", "#A24770", "#327781"]
+LINE_COLORS = ["#2947DD", "#9D5C18", "#147965", "#7154A4", "#A24770", "#087B97"]
 
 
 def pressure_figure(raw, sensor_names: dict, x_range, height=380, note=None, bucket_sec=1):
     """
     압력 그래프 1장 만들기
-      - 초록 배경 = 정상 범위
+      - 하늘색 영역 = 정상 범위
       - 빨간 점 = 압력 이상 / 수충격 의심 값 (항상 원본 1초 데이터 기준)
       - 데이터가 빠진 구간은 선을 끊어서 빈칸으로 표시
     raw: 측정값 표(여러 센서 가능), x_range: (시작, 끝)
@@ -218,8 +251,8 @@ def pressure_figure(raw, sensor_names: dict, x_range, height=380, note=None, buc
     """
     fig = go.Figure()
     # 정상 범위 배경
-    fig.add_hrect(y0=config.NORMAL_MIN, y1=config.NORMAL_MAX, fillcolor="#147965",
-                  opacity=0.10, line_width=0, layer="below")
+    fig.add_hrect(y0=config.NORMAL_MIN, y1=config.NORMAL_MAX, fillcolor="#2FC0DD",
+                  opacity=0.12, line_width=0, layer="below")
 
     marked = rules.mark_anomalies(raw) if not raw.empty else raw
     for i, (sid, part) in enumerate(marked.groupby("sensor_id") if not raw.empty else []):
@@ -230,7 +263,7 @@ def pressure_figure(raw, sensor_names: dict, x_range, height=380, note=None, buc
         fig.add_trace(go.Scatter(
             x=line["measured_at"], y=line["pressure"], mode="lines",
             name=sensor_names.get(sid, sid), connectgaps=False,
-            line=dict(width=1.6, color=LINE_COLORS[i % len(LINE_COLORS)]),
+            line=dict(width=2, color=LINE_COLORS[i % len(LINE_COLORS)]),
             hovertemplate="%{x|%H:%M:%S}<br>%{y:.2f} " + config.PRESSURE_UNIT + "<extra>" + sensor_names.get(sid, sid) + "</extra>",
         ))
         bad = part[part["out_of_range"] | part["hammer"]]
@@ -275,7 +308,7 @@ def draw_live_chart(conn, status_df, now):
         fig.add_annotation(x=x0, y=7.6, text="통신 두절 중", showarrow=False, xanchor="left",
                            font=dict(color="#555"))
     st.plotly_chart(fig, key="live_chart")
-    st.caption(f"최근 {config.LIVE_WINDOW_MIN}분 · 초록 배경 = 정상 범위({config.NORMAL_MIN}~{config.NORMAL_MAX}) · "
+    st.caption(f"최근 {config.LIVE_WINDOW_MIN}분 · 하늘색 영역 = 정상 범위({config.NORMAL_MIN}~{config.NORMAL_MAX}) · "
                f"빨간 점 = 이상 값 · 선이 끊긴 곳 = 데이터 없음")
 
 
@@ -316,19 +349,23 @@ def live_section():
         draw_network_summary(status_df, now)
 
         left, right = st.columns([2, 1], gap="medium")
-        with left, st.container(border=True):
+        with left, dashboard_panel("panel_pressure"):
             st.subheader("압력 추이")
             draw_live_chart(conn, status_df, now)
-        with right, st.container(border=True):
+        with right, dashboard_panel("panel_distribution"):
+            st.subheader("센서 상태 분포")
+            draw_sensor_distribution(status_df)
+
+        left, right = st.columns([2, 1], gap="medium")
+        with left, dashboard_panel("panel_map"):
+            st.subheader("센서 지도")
+            draw_map(status_df)
+        with right, dashboard_panel("panel_sensors"):
             st.subheader("센서별 상태")
             st.caption("마지막 측정 압력과 수신 시각")
             draw_sensor_table(status_df)
 
-        left, right = st.columns([2, 1], gap="medium")
-        with left, st.container(border=True):
-            st.subheader("센서 지도")
-            draw_map(status_df)
-        with right, st.container(border=True):
+        with dashboard_panel("panel_events"):
             st.subheader("최근 알림")
             draw_alerts(conn)
     finally:
@@ -486,7 +523,7 @@ def surge_section():
     st.subheader("센서별 압력파")
     wave = go.Figure()
     for name, pressure, arrival, color in (
-        ("센서 A", result.pressure_a, result.arrival_a_ms, "#155F91"),
+        ("센서 A", result.pressure_a, result.arrival_a_ms, "#2947DD"),
         ("센서 B", result.pressure_b, result.arrival_b_ms, "#9D5C18"),
     ):
         wave.add_scatter(x=result.time_ms, y=pressure, mode="lines", name=name, line=dict(color=color))

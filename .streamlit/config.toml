@@ -7,7 +7,7 @@ gatherUsageStats = false # 사용 통계 전송 안 함
 
 [theme]
 base = "light"
-primaryColor = "#155F91"
-backgroundColor = "#F4F7F9"
+primaryColor = "#2947DD"
+backgroundColor = "#F1F4FC"
 secondaryBackgroundColor = "#FFFFFF"
-textColor = "#15283B"
+textColor = "#192548"
