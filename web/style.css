@@ -209,27 +209,42 @@ main{max-width:1410px;margin:auto;padding:23px 36px 36px 112px}.top,.title,.pane
 .guide-restore { min-height: 32px; }
 .guide-avatar { width: 54px; }
 
-.guide-idle { color: var(--muted); font-size: 13px; align-self: center; }
+.guide-idle { color: var(--muted); font-size: 13px; }
+main:has(> .guide) { padding-bottom: 104px; }
+main:has(> .guide-shown) { padding-bottom: 152px; }
+main > .guide {
+  position: fixed;
+  inset: auto 18px calc(54px + var(--guide-bottom, 0px)) auto;
+  z-index: 1100;
+  width: auto;
+  margin: 0;
+}
+main > .guide.guide-shown { left: 94px; pointer-events: none; }
 .guide.guide-shown {
+  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "message controls";
   justify-items: stretch;
-  align-items: center;
-  padding: 12px;
-  min-height: 100px;
-  background: #101a26;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  align-items: end;
+  gap: 10px;
 }
-.guide-idle, .guide-bubble { grid-area: message; }
-.guide-controls { grid-area: controls; justify-items: center; }
-.guide-shown .guide-bubble {
+.guide-idle, .guide-bubble {
+  grid-area: message;
   width: 100%;
-  box-shadow: none;
+  margin: 0;
+  padding: 8px 35px 8px 12px;
+  border: 1px solid var(--line);
   border-radius: 8px;
+  background: #142431;
+  pointer-events: auto;
 }
+.guide-idle { padding-right: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.guide-controls { grid-area: controls; justify-items: center; pointer-events: auto; }
+.guide-line { overflow-x: auto; white-space: nowrap; scrollbar-width: thin; }
+.guide-line p { display: inline; margin: 0 2px 0 8px; }
 .guide-restore { justify-self: end; }
 dialog > .guide { width: 100%; }
-@media (max-width: 480px) {
-  .guide.guide-shown { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 8px; }
+@media (max-width: 800px) {
+  main > .guide { right: 12px; }
+  main > .guide.guide-shown { left: 12px; }
 }

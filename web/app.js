@@ -609,7 +609,6 @@ function setupGuide() {
   const controls = $("guide-controls");
   const restore = $("guide-restore");
   const preferenceKey = "water-demo:guide-minimized";
-  const wideScreen = window.matchMedia("(min-width: 1280px)");
   const main = document.querySelector("main");
   const idle = $("guide-idle");
   let preference = null;
@@ -637,10 +636,7 @@ function setupGuide() {
     showCurrentPage();
 
   });
-  setMinimized(preference === null ? !wideScreen.matches : preference === "true");
-  wideScreen.addEventListener("change", () => {
-    setMinimized(preference === null ? !wideScreen.matches : preference === "true");
-  });
+  setMinimized(preference === "true");
 
   function show(key, target) {
     if (minimized) return;
@@ -651,6 +647,7 @@ function setupGuide() {
     if (bubble.hidden || $("guide-title").textContent !== title || $("guide-text").textContent !== body) {
       $("guide-title").textContent = title;
       $("guide-text").textContent = body;
+      bubble.querySelector(".guide-line").scrollLeft = 0;
       avatar.classList.remove("is-speaking");
       void avatar.offsetWidth;
       avatar.classList.add("is-speaking");
@@ -699,7 +696,7 @@ function setupGuide() {
   });
   sensorDialog.addEventListener("close", () => { main.append(guide); hide(); });
 
-  // Streamlit 바깥 프레임이 스크롤될 때 왼쪽 메뉴의 위치를 보정합니다.
+  // Streamlit 바깥 프레임이 스크롤될 때 메뉴와 하단 안내를 보이는 영역에 맞춥니다.
   function positionRail() {
     let owner = window;
     let top = 0;
@@ -716,6 +713,7 @@ function setupGuide() {
     } catch { /* 접근할 수 없는 부모 프레임은 브라우저가 정한 범위를 사용합니다. */ }
     document.documentElement.style.setProperty("--rail-top", `${visibleTop}px`);
     document.documentElement.style.setProperty("--rail-height", `${Math.max(0, bottom - visibleTop)}px`);
+    guide.style.setProperty("--guide-bottom", `${Math.max(0, window.innerHeight - bottom)}px`);
   }
 
   let frame = 0;
