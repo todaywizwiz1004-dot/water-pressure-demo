@@ -303,6 +303,7 @@ $("detail-chart").onclick = () => {
 };
 
 let sensorMap;
+let alertMapPending = false;
 const mapPins = new Map();
 function renderSensorMap(sensors) {
   if (!isLive() || !sensors.length) return;
@@ -363,7 +364,7 @@ function renderSensorMap(sensors) {
   }
 }
 
-function fitSensorMap(sensors) {
+function fitSensorMap(sensors, {focusAlert = false} = {}) {
   if (!sensorMap || !sensors.length) return;
   const size = sensorMap.getSize();
   const floating = $("live").dataset.layout === "map" && window.matchMedia("(min-width: 1001px)").matches;
@@ -371,7 +372,18 @@ function fitSensorMap(sensors) {
     paddingTopLeft: [Math.min(200, size.x * .25), 70],
     paddingBottomRight: [Math.min(330, size.x * .34), Math.min(275, size.y * .38)]
   } : {padding: [30, 30]};
-  sensorMap.fitBounds(sensors.map((sensor) => [sensor.lat, sensor.lon]), {...padding, maxZoom: 14, animate: false});
+  sensorMap.fitBounds(sensors.map((sensor) => [sensor.lat, sensor.lon]), {
+    ...padding,
+    maxZoom: focusAlert && sensors.length === 1 ? 15 : 14,
+    animate: focusAlert && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  });
+}
+
+function focusAlertMap() {
+  if (!alertMapPending || !isLive() || !sensorMap) return;
+  alertMapPending = false;
+  const affected = snapshot.sensors.filter((sensor) => ["경고", "통신 두절"].includes(sensor.status));
+  fitSensorMap(affected, {focusAlert: true});
 }
 
 for (const button of document.querySelectorAll("[data-layout-option]")) {
@@ -392,12 +404,22 @@ for (const button of document.querySelectorAll("[data-layout-option]")) {
 
 async function refresh() {
   try {
-    if (!snapshot || isLive()) {
-      snapshot = await api("/api/dashboard");
-      setupSensors(snapshot.sensors);
-      renderLive();
-      $("notice").hidden = true;
+    const previous = snapshot;
+    snapshot = await api("/api/dashboard");
+    setupSensors(snapshot.sensors);
+    if (isLive()) renderLive();
+    if (previous) {
+      const changed = snapshot.sensors.filter((sensor) => {
+        const before = previous.sensors.find((item) => item.sensor_id === sensor.sensor_id);
+        return before && before.status !== sensor.status && ["경고", "통신 두절"].includes(sensor.status);
+      });
+      if (changed.length) {
+        alertMapPending = true;
+        document.dispatchEvent(new CustomEvent("sensor-alert", {detail: changed}));
+      }
     }
+    focusAlertMap();
+    $("notice").hidden = true;
   } catch (error) {
     $("notice").textContent = error.message;
     $("notice").hidden = false;
@@ -441,6 +463,7 @@ function navigate(requested = location.hash.slice(1)) {
     liveChart();
     sensorMap?.invalidateSize({pan: false});
     if (snapshot) renderSensorMap(snapshot.sensors);
+    focusAlertMap();
   }
   if (page === "history") plots.get("history-chart")?.();
 }
@@ -612,8 +635,15 @@ function setupGuide() {
   const preferenceKey = "water-demo:guide-minimized";
   const main = document.querySelector("main");
   const idle = $("guide-idle");
+  new ResizeObserver(() => {
+    if (guide.parentElement !== main) return;
+    const height = Math.ceil(guide.getBoundingClientRect().height);
+    main.style.setProperty("--guide-clearance", `${height + 16}px`);
+  }).observe(guide);
   let preference = null;
   let minimized = true;
+  let alertTimer = 0;
+  let alertActive = false;
 
   try { preference = localStorage.getItem(preferenceKey); }
   catch { /* 저장소 없이도 현재 화면의 숨기기는 적용됩니다. */ }
@@ -621,9 +651,6 @@ function setupGuide() {
   function setMinimized(value, focus = false) {
     minimized = value;
     hide();
-    controls.hidden = value;
-    restore.hidden = !value;
-    guide.classList.toggle("guide-shown", !value);
     if (!focus) return;
     preference = String(value);
     try { localStorage.setItem(preferenceKey, preference); }
@@ -639,16 +666,26 @@ function setupGuide() {
   });
   setMinimized(preference === "true");
 
+  function syncGuide() {
+    const visible = !minimized || alertActive;
+    controls.hidden = !visible;
+    restore.hidden = visible;
+    guide.classList.toggle("guide-shown", visible);
+    guide.classList.toggle("guide-alert", alertActive);
+  }
+
   function show(key, target) {
-    if (minimized) return;
+    if (minimized || alertActive) return;
     const content = guideContent[key];
     if (!content) return;
     const [title, fallback] = content;
-    const body = guideReading(key, target) || fallback;
+    displayMessage(title, guideReading(key, target) || fallback);
+  }
+
+  function displayMessage(title, body) {
     if (bubble.hidden || $("guide-title").textContent !== title || $("guide-text").textContent !== body) {
       $("guide-title").textContent = title;
       $("guide-text").textContent = body;
-      bubble.querySelector(".guide-line").scrollLeft = 0;
       avatar.classList.remove("is-speaking");
       void avatar.offsetWidth;
       avatar.classList.add("is-speaking");
@@ -658,11 +695,29 @@ function setupGuide() {
     avatar.setAttribute("aria-expanded", "true");
   }
   function hide() {
+    clearTimeout(alertTimer);
+    alertActive = false;
+    syncGuide();
     bubble.hidden = true;
     idle.hidden = minimized;
     avatar.classList.remove("is-speaking");
     avatar.setAttribute("aria-expanded", "false");
   }
+  document.addEventListener("sensor-alert", ({detail: sensors}) => {
+    clearTimeout(alertTimer);
+    alertActive = true;
+    syncGuide();
+    const title = sensors.some((sensor) => sensor.status === "통신 두절") ? "센서 통신 두절" : "센서 경고";
+    const message = sensors.map((sensor) => {
+      if (sensor.status === "통신 두절") {
+        const received = sensor.last_received ? `마지막 수신 시각은 ${time(sensor.last_received)}예요.` : "아직 수신 기록이 없어요.";
+        return `${sensor.name}에서 데이터가 들어오지 않아요. ${received}`;
+      }
+      return `${sensor.name}에서 ${sensor.detail || "압력 이상"} 경고가 발생했어요.`;
+    }).join(" ");
+    displayMessage(title, message);
+    alertTimer = setTimeout(hide, 12000);
+  });
   for (const type of ["pointerover", "focusin"]) {
     document.addEventListener(type, (event) => {
       const target = event.target.closest("[data-guide]");
@@ -684,7 +739,7 @@ function setupGuide() {
     if (!bubble.hidden) { hide(); return; }
     showCurrentPage();
   });
-  $("guide-close").addEventListener("click", () => { hide(); avatar.focus(); });
+  $("guide-close").addEventListener("click", () => { hide(); (minimized ? restore : avatar).focus({preventScroll: true}); });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !dialog.open && !sensorDialog.open) hide();
   });

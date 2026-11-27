@@ -101,6 +101,7 @@ main{max-width:1410px;margin:auto;padding:23px 36px 36px 112px}.top,.title,.pane
 .sensor-detail-button:hover { background: #172a38; }
 .sensor-chevron { color: #83dcd1; text-align: right; font-size: 19px; }
 .sensor-detail { width: min(680px, calc(100% - 30px)); }
+.sensor-detail::backdrop { background: rgba(0, 0, 0, .65); }
 .sensor-detail h3 { font-size: 14px; margin: 16px 0 6px; }
 .sensor-detail .table { max-height: 160px; }
 .detail-readings {
@@ -209,8 +210,7 @@ main{max-width:1410px;margin:auto;padding:23px 36px 36px 112px}.top,.title,.pane
 .guide-avatar { width: 54px; }
 
 .guide-idle { color: var(--muted); font-size: 13px; }
-main:has(> .guide) { padding-bottom: 52px; }
-main:has(> .guide-shown) { padding-bottom: 100px; }
+main:has(> .guide) { padding-bottom: var(--guide-clearance, 100px); }
 main > .guide {
   position: fixed;
   --guide-right: 18px;
@@ -241,9 +241,9 @@ main > .guide.guide-shown { pointer-events: none; }
   background: #142431;
   pointer-events: auto;
 }
-.guide-idle { padding-right: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.guide-idle { padding-right: 12px; overflow-wrap: anywhere; }
 .guide-controls { grid-area: controls; justify-items: center; pointer-events: auto; }
-.guide-line { min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: thin; }
+.guide-line { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .guide-line p { display: inline; margin: 0 2px 0 8px; }
 .guide-restore { justify-self: end; }
 dialog > .guide { width: 100%; }
@@ -260,4 +260,16 @@ dialog > .guide { width: 100%; }
 #events td:nth-child(1), #events td:nth-child(5) { font-variant-numeric: tabular-nums; }
 @media (max-width: 540px) {
   #events th, #events td { padding: 6px 4px; font-size: 11px; }
+}
+
+.guide-alert .guide-bubble { border-color: #c58d59; background: #2b221e; }
+.guide-alert .guide-bubble strong { color: #ffd09a; }
+
+#guide-minimize {
+  justify-self: end;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  font-size: 17px;
+  line-height: 1;
 }
