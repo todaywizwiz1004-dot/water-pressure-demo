@@ -623,12 +623,7 @@ function setupGuide() {
     hide();
     controls.hidden = value;
     restore.hidden = !value;
-    document.body.classList.toggle("guide-shown", !value);
-    requestAnimationFrame(() => {
-      sensorMap?.invalidateSize({pan: false});
-      if (snapshot && isLive()) fitSensorMap(snapshot.sensors);
-      plots.forEach((draw) => draw());
-    });
+    guide.classList.toggle("guide-shown", !value);
     if (!focus) return;
     preference = String(value);
     try { localStorage.setItem(preferenceKey, preference); }
@@ -640,9 +635,8 @@ function setupGuide() {
   restore.addEventListener("click", () => {
     setMinimized(false, true);
     showCurrentPage();
-    if (!wideScreen.matches && guide.parentElement === document.body) guide.scrollIntoView({block: "start"});
+
   });
-  document.body.insertBefore(guide, main);
   setMinimized(preference === null ? !wideScreen.matches : preference === "true");
   wideScreen.addEventListener("change", () => {
     setMinimized(preference === null ? !wideScreen.matches : preference === "true");
@@ -697,16 +691,16 @@ function setupGuide() {
     if (event.key === "Escape" && !dialog.open && !sensorDialog.open) hide();
   });
   $("demo-open").addEventListener("click", () => { dialog.append(guide); show("demo"); });
-  dialog.addEventListener("close", () => { document.body.insertBefore(guide, main); hide(); });
+  dialog.addEventListener("close", () => { main.append(guide); hide(); });
   $("sensors").addEventListener("click", () => {
     if (!sensorDialog.open) return;
     sensorDialog.append(guide);
     show("lastPressure", $("detail-readings").firstElementChild);
   });
-  sensorDialog.addEventListener("close", () => { document.body.insertBefore(guide, main); hide(); });
+  sensorDialog.addEventListener("close", () => { main.append(guide); hide(); });
 
-  // Streamlit 프레임이 길어도 현재 브라우저에서 보이는 오른쪽 아래에 안내를 둡니다.
-  function positionOverlays() {
+  // Streamlit 바깥 프레임이 스크롤될 때 왼쪽 메뉴의 위치를 보정합니다.
+  function positionRail() {
     let owner = window;
     let top = 0;
     let visibleTop = 0;
@@ -722,13 +716,12 @@ function setupGuide() {
     } catch { /* 접근할 수 없는 부모 프레임은 브라우저가 정한 범위를 사용합니다. */ }
     document.documentElement.style.setProperty("--rail-top", `${visibleTop}px`);
     document.documentElement.style.setProperty("--rail-height", `${Math.max(0, bottom - visibleTop)}px`);
-    guide.style.setProperty("--guide-bottom", `${Math.max(0, window.innerHeight - bottom)}px`);
   }
 
   let frame = 0;
   function requestPosition() {
     if (frame) return;
-    frame = requestAnimationFrame(() => { frame = 0; positionOverlays(); });
+    frame = requestAnimationFrame(() => { frame = 0; positionRail(); });
   }
   let owner = window;
   try {
