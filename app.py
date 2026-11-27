@@ -63,23 +63,38 @@ st.markdown(
     """
     <style>
     .stale-element, [data-stale="true"] { opacity: 1 !important; transition: none !important; }
-    .block-container { max-width: 1280px; padding-top: 3rem; }
-    .block-container h1 { font-size: clamp(1.8rem, 4vw, 2.7rem); letter-spacing: -.055em; padding-bottom: .2rem; }
-    .block-container h3 { font-size: 1.15rem; letter-spacing: -.025em; }
-    .network-summary {
-        background: #102a39; color: #fff; border-radius: 18px; padding: 1.35rem 1.65rem;
-        display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: 1rem 2rem;
+    .block-container { max-width: 1360px; padding-top: 2.65rem; }
+    .block-container h1 {
+        font-size: clamp(1.6rem, 3vw, 2.25rem); letter-spacing: -.045em; padding: 0;
     }
-    .network-summary small { color: #c2d4df; font-size: .8rem; }
-    .network-summary h2 { color: inherit; font-size: clamp(1.3rem, 3vw, 1.95rem); margin: .25rem 0; padding: 0; letter-spacing: -.045em; }
-    .network-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
-    .network-counts div { border-left: 1px solid #526877; padding-left: .85rem; }
-    .network-counts dt { font-size: .8rem; color: #c2d4df; }
-    .network-counts dd { margin: 0; font-size: 1.55rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-    .network-counts .warning { color: #ffadad; }
+    .block-container h3 { font-size: 1.1rem; letter-spacing: -.025em; }
+    [data-testid="stVerticalBlockBorderWrapper"],
+    [data-testid="stVerticalBlockBorderWrapper"] > div { min-width: 0; }
+    [data-testid="stMain"] [data-testid="stVerticalBlock"][style*="border"] {
+        background: #fff; border-radius: 14px;
+    }
+    .network-summary {
+        display: flex; align-items: center; justify-content: space-between; gap: .7rem 1.4rem;
+        flex-wrap: wrap; padding: .15rem 0 .85rem; border-bottom: 1px solid #dce4eb;
+    }
+    .network-summary h2 {
+        display: flex; align-items: center; gap: .5rem; margin: 0; padding: 0;
+        font-size: .96rem; font-weight: 700;
+    }
+    .network-summary h2::before {
+        content: ""; width: .52rem; height: .52rem; background: #167462; border-radius: 50%;
+    }
+    .network-summary h2.attention::before { background: #b33546; }
+    .network-summary small { color: #526579; font-size: .76rem; }
+    .network-counts { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; margin: 0; }
+    .network-counts div { display: flex; align-items: baseline; gap: .35rem; }
+    .network-counts dt { font-size: .78rem; color: #526579; }
+    .network-counts dd { margin: 0; font-size: .92rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .network-counts .warning { color: #b33546; }
     @media (max-width: 700px) {
-        .network-summary { grid-template-columns: 1fr; padding: 1.1rem; }
-        .network-counts div:first-child { border-left: 0; padding-left: 0; }
+        .block-container { padding-top: 2rem; }
+        .network-summary { gap: .55rem; }
+        .network-counts { flex-basis: 100%; }
     }
     .sensor-list { display: grid; margin: 0; padding: 0; list-style: none; }
     .sensor-row {
@@ -116,17 +131,18 @@ def draw_network_summary(status_df, now):
     warning = counts.get(rules.ST_WARNING, 0)
     offline = counts.get(rules.ST_OFFLINE, 0)
     heading = f"{warning + offline}개 센서 확인 필요" if warning or offline else "모든 센서 정상"
+    heading_class = ' class="attention"' if warning or offline else ""
     warning_class = ' class="warning"' if warning else ""
     offline_class = ' class="warning"' if offline else ""
     st.markdown(
         f"""
         <section class="network-summary" aria-label="관망 상태 요약">
           <div>
-            <small>부천시 관망 · 센서 {len(status_df)}개</small>
-            <h2>{heading}</h2>
+            <h2{heading_class}>{heading}</h2>
             <small>{now:%H:%M:%S} 갱신 · 한국 시각</small>
           </div>
           <dl class="network-counts">
+            <div><dt>전체</dt><dd>{len(status_df)}</dd></div>
             <div><dt>정상</dt><dd>{normal}</dd></div>
             <div><dt>경고</dt><dd{warning_class}>{warning}</dd></div>
             <div><dt>통신 두절</dt><dd{offline_class}>{offline}</dd></div>
@@ -299,20 +315,20 @@ def live_section():
 
         draw_network_summary(status_df, now)
 
-        left, right = st.columns([3, 2], gap="medium")
-        with left:
+        left, right = st.columns([2, 1], gap="medium")
+        with left, st.container(border=True):
             st.subheader("압력 추이")
             draw_live_chart(conn, status_df, now)
-        with right:
+        with right, st.container(border=True):
             st.subheader("센서별 상태")
             st.caption("마지막 측정 압력과 수신 시각")
             draw_sensor_table(status_df)
 
-        left, right = st.columns([3, 2], gap="medium")
-        with left:
+        left, right = st.columns([2, 1], gap="medium")
+        with left, st.container(border=True):
             st.subheader("센서 지도")
             draw_map(status_df)
-        with right:
+        with right, st.container(border=True):
             st.subheader("최근 알림")
             draw_alerts(conn)
     finally:
@@ -487,7 +503,7 @@ def surge_section():
 
 # ═══════════════ 화면 구성 ═══════════════
 st.title("상수도 압력 관제")
-st.caption("가상 센서 데이터로 동작하는 관제 시연")
+st.caption("부천시 가상 관망 시연")
 sidebar()
 
 live_tab, surge_tab, history_tab = st.tabs(["실시간 관제", "수충격 위치 추정", "기록 조회"])
