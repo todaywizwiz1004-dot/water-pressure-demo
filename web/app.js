@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const colors = ["#3048ee", "#c63d56", "#7b879f"];
+const colors = ["#54d9d1", "#ffb56a", "#8494aa"];
 const plots = new Map();
 const pending = new Map();
 const bridge = window.parent !== window;
@@ -86,16 +86,16 @@ function graph(id, series, limits, options = {}) {
     const x = (v) => left + (v - t0) / (t1 - t0) * (right - left);
     const y = (v) => bottom - (v - low) / (high - low) * (bottom - top);
     ctx.font = "11px system-ui";
-    ctx.fillStyle = "#536181";
+    ctx.fillStyle = "#a4b6c9";
     if (options.band) {
-      ctx.fillStyle = "#e1f8fc";
+      ctx.fillStyle = "#15353c";
       ctx.fillRect(left, y(options.band[1]), right-left, y(options.band[0])-y(options.band[1]));
     }
     for (let i = 0; i < 5; i++) {
       const v = low + (high - low) * i / 4;
-      ctx.strokeStyle = "#e2e8f4";
+      ctx.strokeStyle = "#26384a";
       ctx.beginPath(); ctx.moveTo(left, y(v)); ctx.lineTo(right, y(v)); ctx.stroke();
-      ctx.fillStyle = "#536181";
+      ctx.fillStyle = "#a4b6c9";
       ctx.fillText(Number(v.toFixed(1)), 4, y(v) + 4);
     }
     const divisions = width < 450 ? 3 : 5;
@@ -120,7 +120,7 @@ function graph(id, series, limits, options = {}) {
       ctx.stroke();
       for (const [t, v, flagged] of points) {
         if (!flagged || v == null) continue;
-        ctx.fillStyle = "#c63d56"; ctx.beginPath(); ctx.arc(x(t), y(v), 3, 0, 2*Math.PI); ctx.fill();
+        ctx.fillStyle = "#ff8794"; ctx.beginPath(); ctx.arc(x(t), y(v), 3, 0, 2*Math.PI); ctx.fill();
       }
     }
     ctx.restore();
@@ -195,27 +195,62 @@ function renderLive() {
       element("small", `${item.status} · ${time(item.last_received)}`));
     li.append(name, value); return li;
   }));
-  const map = $("map");
-  if (!map.children.length && sensors.length) {
-    const lng = sensors.map((s) => s.lon), lat = sensors.map((s) => s.lat);
-    const x0 = Math.min(...lng), y0 = Math.min(...lat);
-    const dx = Math.max(...lng) - x0 || 1, dy = Math.max(...lat) - y0 || 1;
-    for (const sensor of sensors) {
-      const pin = element("button", sensor.sensor_id);
-      pin.dataset.sensor = sensor.sensor_id;
-      pin.setAttribute("aria-label", `${sensor.name} 압력 추이 보기`);
-      pin.style.left = `${10+80*(sensor.lon-x0)/dx}%`;
-      pin.style.top = `${90-80*(sensor.lat-y0)/dy}%`;
-      pin.onclick = () => { $("sensor").value = sensor.sensor_id; liveChart(); $("pressure").scrollIntoView({block:"nearest"}); };
-      map.append(pin);
-    }
-  }
-  for (const pin of map.children) {
-    const sensor = sensors.find((s) => s.sensor_id === pin.dataset.sensor);
-    if (sensor) pin.style.background = colors[statusIndex(sensor.status)] || colors[2];
-  }
+  renderSensorMap(sensors);
   eventTable("events", events);
   liveChart();
+}
+
+let sensorMap;
+const mapPins = new Map();
+function renderSensorMap(sensors) {
+  if (!isLive() || !sensors.length) return;
+  const leaflet = window.L;
+  const message = $("map-status");
+  if (!leaflet) {
+    message.textContent = "지도를 불러오지 못했습니다. 오른쪽 목록에서 센서 상태를 확인할 수 있습니다.";
+    message.hidden = false;
+    return;
+  }
+  if (!sensorMap) {
+    sensorMap = leaflet.map("map", {scrollWheelZoom: false});
+    const tiles = leaflet.tileLayer("https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+    });
+    tiles.on("tileerror", () => {
+      message.textContent = "일부 지도 배경을 불러오지 못했습니다. 센서 위치는 지도에 표시됩니다.";
+      message.hidden = false;
+    });
+    tiles.on("loading", () => { message.hidden = true; });
+    tiles.addTo(sensorMap);
+    sensorMap.fitBounds(sensors.map((sensor) => [sensor.lat, sensor.lon]), {padding: [30, 30], maxZoom: 14});
+  }
+  for (const sensor of sensors) {
+    let pin = mapPins.get(sensor.sensor_id);
+    if (!pin) {
+      const tag = element("span", sensor.sensor_id, "site-pin");
+      const label = element("span", sensor.name);
+      pin = leaflet.marker([sensor.lat, sensor.lon], {
+        icon: leaflet.divIcon({html: tag, className: "sensor-icon", iconSize: [42, 25], iconAnchor: [21, 12]}),
+        title: `${sensor.name} 압력 추이 보기`
+      }).bindTooltip(label).addTo(sensorMap);
+      pin.getElement().setAttribute("aria-label", `${sensor.name} 압력 추이 보기`);
+      const selectSensor = () => {
+        $("sensor").value = sensor.sensor_id;
+        liveChart();
+        $("pressure").scrollIntoView({block: "nearest"});
+      };
+      pin.on("click", selectSensor);
+      pin.getElement().addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        event.stopPropagation();
+        selectSensor();
+      });
+      mapPins.set(sensor.sensor_id, pin);
+    }
+    pin.getElement().style.setProperty("--pin-color", colors[statusIndex(sensor.status)] ?? colors[2]);
+  }
 }
 
 async function refresh() {
@@ -246,8 +281,8 @@ async function showSurge() {
     $("pipe").querySelector("i").style.left = `${r.estimated_m/r.length*100}%`;
     $("pipe").querySelector("b").style.left = `${r.source/r.length*100}%`;
     $("surge-description").textContent = `A ${r.arrival_a_ms} ms · B ${r.arrival_b_ms} ms · ${r.rate} Hz, ${r.speed} m/s 가정. 단일 가상 관로 결과입니다.`;
-    graph("waves", [{color:"#3048ee", points:r.time_ms.map((t,i) => [t,r.pressure_a[i],t === r.arrival_a_ms])},
-      {color:"#087d96", points:r.time_ms.map((t,i) => [t,r.pressure_b[i],t === r.arrival_b_ms])}],
+    graph("waves", [{color:"#54d9d1", points:r.time_ms.map((t,i) => [t,r.pressure_a[i],t === r.arrival_a_ms])},
+      {color:"#85b9ff", points:r.time_ms.map((t,i) => [t,r.pressure_b[i],t === r.arrival_b_ms])}],
       [0,r.time_ms.at(-1),2,6]);
   } catch (error) { $("surge-description").textContent = error.message; }
 }
@@ -261,7 +296,11 @@ function navigate(requested = location.hash.slice(1)) {
   }
   window.scrollTo(0, 0);
   if (page === "surge") showSurge();
-  if (page === "live") liveChart();
+  if (page === "live") {
+    liveChart();
+    sensorMap?.invalidateSize({pan: false});
+    if (snapshot) renderSensorMap(snapshot.sensors);
+  }
   if (page === "history") plots.get("history-chart")?.();
 }
 let timer;
@@ -298,7 +337,7 @@ $("history-form").onsubmit = async (event) => {
     $("history-chart").hidden = !result.series.length;
     graph("history-chart", result.series.map((item, i) => ({
       points:item.data.map((r) => [seconds(r.measured_at),r.pressure]),
-      color:["#3048ee","#087d96","#ac5a17","#18754f","#9d4580","#6851a5"][i]
+      color:["#54d9d1","#85b9ff","#ffb56a","#a8e784","#f9a5cf","#bf9aff"][i]
     })), [seconds(query.get("start")),seconds(query.get("end")),0,8],
     {time:true,gap:Math.max(snapshot.gap,result.bucket+1)});
     $("csv").hidden = !result.series.length;

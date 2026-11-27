@@ -1,13 +1,12 @@
-# Streamlit 설정
 [server]
-headless = true          # 처음 실행할 때 이메일 입력 질문을 건너뜀 (브라우저는 직접 열거나 run.bat 이 열어 줌)
+headless = true
 
 [browser]
-gatherUsageStats = false # 사용 통계 전송 안 함
+gatherUsageStats = false
 
 [theme]
-base = "light"
-primaryColor = "#2947DD"
-backgroundColor = "#F1F4FC"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#192548"
+base = "dark"
+primaryColor = "#54D9D1"
+backgroundColor = "#090F17"
+secondaryBackgroundColor = "#101A26"
+textColor = "#E5EEF6"
