@@ -18,6 +18,7 @@ import config
 import db
 import rules
 import simulator
+from surge_demo import PIPE_LENGTH_M, SAMPLE_RATE_HZ, WAVE_SPEED_MPS, locate_surge
 
 # 상태별 색깔 (정상 초록, 경고 빨강, 통신 두절 회색)
 STATUS_COLOR = {
@@ -437,13 +438,62 @@ def sidebar():
         )
 
 
+def surge_section():
+    st.subheader("수충격 발생 위치 추정")
+    st.caption(
+        f"가상 직선 관로 {PIPE_LENGTH_M:,}m · 초당 {SAMPLE_RATE_HZ:,}회 모의 측정 "
+        f"· 가정한 압력파 속도 {WAVE_SPEED_MPS:,}m/s"
+    )
+    source = st.slider("시나리오 발생 위치 (센서 A에서 거리, m)", 0, PIPE_LENGTH_M, 350)
+    result = locate_surge(source)
+    delta = result.arrival_a_ms - result.arrival_b_ms
+    first = "센서 A 먼저" if delta < 0 else "센서 B 먼저" if delta > 0 else "동시 감지"
+    left, middle, right = st.columns(3)
+    left.metric("추정 위치 · 센서 A 기준", f"{result.estimated_m:,.1f} m")
+    middle.metric("감지 시간차", f"{abs(delta)} ms", help=first)
+    right.metric("시나리오 위치와의 차이", f"{abs(source - result.estimated_m):.1f} m")
+    st.caption(f"{first} · A {result.arrival_a_ms} ms · B {result.arrival_b_ms} ms")
+
+    pipe = go.Figure()
+    pipe.add_scatter(x=[0, PIPE_LENGTH_M], y=[0, 0], mode="lines+markers+text",
+                     text=["센서 A", "센서 B"], textposition="top center",
+                     line=dict(color="#526579", width=4), name="가상 관로", showlegend=False)
+    pipe.add_scatter(x=[result.estimated_m], y=[0], mode="markers", name="추정 위치",
+                     marker=dict(color="#BB3947", size=14))
+    pipe.add_scatter(x=[source], y=[0], mode="markers", name="시나리오 발생 위치",
+                     marker=dict(color="#102a39", size=21, symbol="circle-open"))
+    pipe.update_layout(height=175, margin=dict(l=25, r=25, t=30, b=20),
+                       legend=dict(orientation="h"), yaxis=dict(visible=False, range=[-1, 1]),
+                       xaxis=dict(title="센서 A에서 거리 (m)", range=[-85, PIPE_LENGTH_M + 85]))
+    st.plotly_chart(pipe, config={"displayModeBar": False})
+
+    st.subheader("센서별 압력파")
+    wave = go.Figure()
+    for name, pressure, arrival, color in (
+        ("센서 A", result.pressure_a, result.arrival_a_ms, "#155F91"),
+        ("센서 B", result.pressure_b, result.arrival_b_ms, "#9D5C18"),
+    ):
+        wave.add_scatter(x=result.time_ms, y=pressure, mode="lines", name=name, line=dict(color=color))
+        wave.add_scatter(x=[arrival], y=[pressure[arrival]], mode="markers", name=f"{name} 감지",
+                         marker=dict(color=color, size=9), showlegend=False)
+    wave.update_layout(height=340, xaxis_title="시나리오 시작 후 경과 시간 (ms)",
+                       yaxis_title=f"압력 ({config.PRESSURE_UNIT})", legend=dict(orientation="h"))
+    st.plotly_chart(wave)
+    st.caption(
+        "두 센서에서 기준값을 처음 넘은 시각을 비교합니다. 단일 관로와 일정한 전파 속도를 "
+        "가정한 모의 결과이며, 현장의 반사·분기·계측 오차는 반영하지 않습니다."
+    )
+
+
 # ═══════════════ 화면 구성 ═══════════════
 st.title("상수도 압력 관제")
 st.caption("가상 센서 데이터로 동작하는 관제 시연")
 sidebar()
 
-live_tab, history_tab = st.tabs(["실시간 관제", "기록 조회"])
+live_tab, surge_tab, history_tab = st.tabs(["실시간 관제", "수충격 위치 추정", "기록 조회"])
 with live_tab:
     live_section()
+with surge_tab:
+    surge_section()
 with history_tab:
     history_section()
