@@ -6,4 +6,8 @@ headless = true          # 처음 실행할 때 이메일 입력 질문을 건�
 gatherUsageStats = false # 사용 통계 전송 안 함
 
 [theme]
-primaryColor = "#1F6FB2"
+base = "light"
+primaryColor = "#155F91"
+backgroundColor = "#F4F7F9"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#15283B"

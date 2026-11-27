@@ -7,6 +7,7 @@
 import os
 import threading
 import traceback
+from html import escape
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -20,12 +21,12 @@ import simulator
 
 # 상태별 색깔 (정상 초록, 경고 빨강, 통신 두절 회색)
 STATUS_COLOR = {
-    rules.ST_NORMAL: "#2E9E5B",
-    rules.ST_WARNING: "#D64545",
-    rules.ST_OFFLINE: "#9AA0A6",
+    rules.ST_NORMAL: "#147965",
+    rules.ST_WARNING: "#BB3947",
+    rules.ST_OFFLINE: "#667587",
 }
 
-st.set_page_config(page_title="상수도 관망 압력 관제 데모", page_icon="💧", layout="wide")
+st.set_page_config(page_title="상수도 관망 압력 관제 데모", layout="wide")
 
 
 
@@ -57,11 +58,26 @@ MAP_CENTER = dict(
     lon=round(sum(s["lon"] for s in config.SENSORS) / len(config.SENSORS), 4),
 )
 
-# 자동 새로고침 중 화면이 잠깐 흐려지는(깜박이는) 효과 끄기
 st.markdown(
     """
     <style>
     .stale-element, [data-stale="true"] { opacity: 1 !important; transition: none !important; }
+    .block-container { max-width: 1440px; padding-top: 3.75rem; }
+    .block-container h1 { font-size: clamp(1.9rem, 4vw, 3rem); letter-spacing: -.055em; }
+    .block-container h3 { font-size: 1.15rem; letter-spacing: -.025em; }
+    [data-testid="stMetric"] {
+        background: #fff; border: 1px solid #dce5ea; border-radius: 12px;
+        padding: 1rem 1.1rem; min-width: 0;
+    }
+    [data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; }
+    .sensor-list { display: grid; margin: 0; padding: 0; list-style: none; }
+    .sensor-row {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+        gap: .65rem; padding: .8rem 0; border-bottom: 1px solid #dce5ea;
+    }
+    .sensor-row:last-child { border-bottom: 0; }
+    .sensor-meta { display: block; font-size: .8rem; color: #526579; overflow-wrap: anywhere; }
+    .sensor-reading { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -86,10 +102,10 @@ def load_current_status(conn, now: datetime):
 def draw_status_cards(status_df):
     counts = status_df["status"].value_counts()
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("전체 센서", f"{len(status_df)}개")
-    c2.metric("🟢 정상", f"{counts.get(rules.ST_NORMAL, 0)}개")
-    c3.metric("🔴 경고 (압력 이상)", f"{counts.get(rules.ST_WARNING, 0)}개")
-    c4.metric("⚪ 통신 두절", f"{counts.get(rules.ST_OFFLINE, 0)}개")
+    c1.metric("전체 센서", len(status_df))
+    c2.metric("정상", int(counts.get(rules.ST_NORMAL, 0)))
+    c3.metric("경고", int(counts.get(rules.ST_WARNING, 0)))
+    c4.metric("통신 두절", int(counts.get(rules.ST_OFFLINE, 0)))
 
 
 # ═══════════════ 2단계: 센서 위치 지도 ═══════════════
@@ -107,33 +123,43 @@ def draw_map(status_df):
         ]
         fig.add_trace(go.Scattermap(
             lat=part["lat"].tolist(), lon=part["lon"].tolist(), mode="markers", name=status,
-            marker=dict(size=20, color=color, opacity=0.9),
+            marker=dict(size=16, color=color, opacity=0.9),
             hovertext=hover, hoverinfo="text",
         ))
     fig.update_layout(
         map=dict(style="carto-positron", zoom=12, center=MAP_CENTER),
         uirevision="sensor_map",  # 새로고침돼도 사용자가 옮긴 지도 위치·확대를 유지
-        height=430, margin=dict(l=0, r=0, t=0, b=0),
+        height=400, margin=dict(l=0, r=0, t=0, b=0),
         legend=dict(orientation="h", yanchor="bottom", y=0.01, xanchor="left", x=0.01,
                     bgcolor="rgba(255,255,255,0.8)"),
     )
-    st.plotly_chart(fig, key="sensor_map")
+    st.plotly_chart(fig, key="sensor_map", config={"displayModeBar": False, "scrollZoom": False})
 
 
 def draw_sensor_table(status_df):
-    """지도 옆 센서 상태 표"""
-    icon = {rules.ST_NORMAL: "🟢", rules.ST_WARNING: "🔴", rules.ST_OFFLINE: "⚪"}
-    table = status_df.assign(
-        상태=status_df["status"].map(lambda s: f"{icon[s]} {s}"),
-        **{f"압력({config.PRESSURE_UNIT})": status_df["last_pressure"].round(2)},
-        마지막수신=status_df["last_received"].dt.strftime("%H:%M:%S"),
-    )[["sensor_id", "name", "상태", f"압력({config.PRESSURE_UNIT})", "마지막수신", "detail"]]
-    table.columns = ["ID", "센서 이름", "상태", f"압력({config.PRESSURE_UNIT})", "마지막 수신", "비고"]
-    st.dataframe(table, hide_index=True)
+    """이상이 있는 센서부터 마지막 측정값과 수신 시각을 보여줍니다."""
+    order = {rules.ST_OFFLINE: 0, rules.ST_WARNING: 1, rules.ST_NORMAL: 2}
+    sensors = status_df.sort_values("status", key=lambda status: status.map(order), kind="stable")
+    rows = []
+    for sensor in sensors.itertuples(index=False):
+        received = f"{sensor.last_received:%H:%M:%S}" if pd.notna(sensor.last_received) else "수신 전"
+        pressure = (
+            f"{sensor.last_pressure:.2f} {escape(config.PRESSURE_UNIT)}"
+            if pd.notna(sensor.last_pressure) else "—"
+        )
+        detail = f" · {escape(str(sensor.detail))}" if sensor.detail and sensor.status != rules.ST_NORMAL else ""
+        rows.append(
+            f'<li class="sensor-row"><div><strong>{escape(sensor.name)}</strong>'
+            f'<span class="sensor-meta">{escape(sensor.sensor_id)}{detail}</span></div>'
+            f'<div class="sensor-reading"><strong>{pressure}</strong>'
+            f'<span class="sensor-meta"><b style="color:{STATUS_COLOR[sensor.status]}">'
+            f'{escape(sensor.status)}</b> · {received}</span></div></li>'
+        )
+    st.markdown('<ul class="sensor-list">' + "".join(rows) + '</ul>', unsafe_allow_html=True)
 
 
 # ═══════════════ 3단계: 압력 그래프 (실시간·기록 조회 공용) ═══════════════
-LINE_COLORS = ["#1F77B4", "#FF7F0E", "#2CA02C", "#9467BD", "#8C564B", "#17BECF"]
+LINE_COLORS = ["#155F91", "#9D5C18", "#147965", "#7154A4", "#A24770", "#327781"]
 
 
 def pressure_figure(raw, sensor_names: dict, x_range, height=380, note=None, bucket_sec=1):
@@ -147,7 +173,7 @@ def pressure_figure(raw, sensor_names: dict, x_range, height=380, note=None, buc
     """
     fig = go.Figure()
     # 정상 범위 배경
-    fig.add_hrect(y0=config.NORMAL_MIN, y1=config.NORMAL_MAX, fillcolor="#2E9E5B",
+    fig.add_hrect(y0=config.NORMAL_MIN, y1=config.NORMAL_MAX, fillcolor="#147965",
                   opacity=0.10, line_width=0, layer="below")
 
     marked = rules.mark_anomalies(raw) if not raw.empty else raw
@@ -174,13 +200,15 @@ def pressure_figure(raw, sensor_names: dict, x_range, height=380, note=None, buc
             ))
 
     fig.update_layout(
-        height=height, margin=dict(l=10, r=10, t=30 if note else 10, b=10),
+        height=height, paper_bgcolor="#ffffff", plot_bgcolor="#ffffff",
+        font=dict(color="#30465b", family="Malgun Gothic, sans-serif"),
+        margin=dict(l=10, r=10, t=30 if note else 10, b=10),
         xaxis_title="측정 시각", yaxis_title=f"압력 ({config.PRESSURE_UNIT})",
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
         hovermode="closest", title=dict(text=note, font=dict(size=13)) if note else None,
     )
-    fig.update_xaxes(range=list(x_range))
-    fig.update_yaxes(range=[0, 8])
+    fig.update_xaxes(range=list(x_range), showgrid=False, tickformat="%H:%M")
+    fig.update_yaxes(range=[0, 8], gridcolor="#e4ebf0", zeroline=False)
     return fig
 
 
@@ -245,18 +273,19 @@ def live_section():
 
         left, right = st.columns([3, 2])
         with left:
-            st.subheader("센서 위치")
+            st.subheader("센서 지도")
             draw_map(status_df)
         with right:
-            st.subheader("센서 상태")
+            st.subheader("센서별 상태")
+            st.caption("마지막 측정 압력과 수신 시각")
             draw_sensor_table(status_df)
 
         left, right = st.columns([3, 2])
         with left:
-            st.subheader("실시간 압력 그래프")
+            st.subheader("압력 추이")
             draw_live_chart(conn, status_df, now)
         with right:
-            st.subheader("알림 목록")
+            st.subheader("최근 알림")
             draw_alerts(conn)
     finally:
         conn.close()
@@ -264,7 +293,7 @@ def live_section():
 
 # ═══════════════ 4단계: 기록 조회 ═══════════════
 def history_section():
-    st.subheader("기록 조회")
+    st.caption("기간과 센서를 선택해 측정값과 알림을 조회합니다.")
     conn = open_db()
     try:
         sensors = db.read_sensors(conn)
@@ -355,18 +384,18 @@ def history_section():
 def sidebar():
     with st.sidebar:
         st.header("시연 도구")
-        st.caption("무작위 상황을 기다리지 않고 바로 보여주고 싶을 때 사용합니다. (시뮬레이터가 켜져 있어야 동작)")
+        st.caption("선택한 가상 센서에서 이상 상황을 재현합니다.")
         conn = open_db()
         try:
             sensors = db.read_sensors(conn)
             names = dict(zip(sensors["sensor_id"], sensors["name"]))
             sid = st.selectbox("대상 센서", list(names), format_func=lambda s: f"{s} · {names[s]}", key="demo_sensor")
-            if st.button("💥 수충격 일으키기"):
+            if st.button("수충격 시연"):
                 db.add_command(conn, sid, "hammer")
                 st.success(f"{names[sid]}에 수충격 명령을 보냈습니다.")
-            if st.button("📡 통신 끊기"):
+            if st.button("통신 두절 시연"):
                 db.add_command(conn, sid, "outage")
-                st.success(f"{names[sid]}의 통신을 끊었습니다. {config.COMM_TIMEOUT_SEC}초 뒤 '통신 두절'로 바뀝니다.")
+                st.success(f"{names[sid]}에 통신 두절 명령을 보냈습니다. {config.COMM_TIMEOUT_SEC}초 뒤 '통신 두절'로 바뀝니다.")
         finally:
             conn.close()
 
@@ -382,17 +411,12 @@ def sidebar():
 
 
 # ═══════════════ 화면 구성 ═══════════════
-st.title("💧 상수도 관망 압력 관제 데모")
+st.title("상수도 압력 관제")
+st.caption(f"{len(config.SENSORS)}개 가상 센서로 부천시 상수도 관망을 시연합니다.")
 sidebar()
-live_section()
-st.divider()
-history_section()
 
-# 하단 안내 문구
-st.divider()
-st.markdown(
-    "<div style='text-align:center; color:#888; font-size:0.9rem; padding:8px 0 16px;'>"
-    "⚠️ 연습용 데모이며 실제 데이터가 아닙니다. 센서 위치와 압력 값은 모두 임의로 만든 것입니다."
-    "</div>",
-    unsafe_allow_html=True,
-)
+live_tab, history_tab = st.tabs(["실시간 관제", "기록 조회"])
+with live_tab:
+    live_section()
+with history_tab:
+    history_section()
