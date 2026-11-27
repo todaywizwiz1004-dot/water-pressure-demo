@@ -16,7 +16,7 @@ st.markdown(
     """<style>
     .block-container { max-width: none; padding: 2.2rem 0 0; }
     iframe[title$=".water_dashboard"] {
-        display: block; width: 100%; height: calc(100dvh - 2.2rem) !important; border: 0;
+        display: block; width: 100%; border: 0;
     }
     </style>""",
     unsafe_allow_html=True,

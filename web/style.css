@@ -26,3 +26,6 @@ main{max-width:1410px;margin:auto;padding:23px 36px 36px 112px}.top,.title,.pane
   background:#101a26;color:#e5eef6;border-color:#334b5e;
 }
 .sensor-map .leaflet-control-attribution a {color:#87d7ed}
+
+.sensor-map .leaflet-tile-pane { filter: invert(.9) hue-rotate(180deg) saturate(.52) brightness(.86); }
+@media (pointer: coarse) { .sensor-map.leaflet-container { touch-action: pan-y; } }

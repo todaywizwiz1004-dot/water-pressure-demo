@@ -25,7 +25,14 @@ if (bridge) {
     }
   });
   send("streamlit:componentReady", {apiVersion: 1});
-  send("streamlit:setFrameHeight", {height: 720});
+  const main = document.querySelector("main");
+  let frameHeight = 0;
+  new ResizeObserver(() => {
+    const height = Math.ceil(main.getBoundingClientRect().bottom + window.scrollY);
+    if (height === frameHeight) return;
+    frameHeight = height;
+    send("streamlit:setFrameHeight", {height});
+  }).observe(main);
 }
 
 let bridgeQueue = bridgeReady;
@@ -212,10 +219,16 @@ function renderSensorMap(sensors) {
     return;
   }
   if (!sensorMap) {
-    sensorMap = leaflet.map("map", {scrollWheelZoom: false});
-    const tiles = leaflet.tileLayer("https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png", {
+    sensorMap = leaflet.map("map", {
+      scrollWheelZoom: false,
+      dragging: !window.matchMedia("(pointer: coarse)").matches,
+      touchZoom: false,
+      tapHold: false
+    });
+    const tiles = leaflet.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+      referrerPolicy: "strict-origin-when-cross-origin",
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     });
     tiles.on("tileerror", () => {
       message.textContent = "일부 지도 배경을 불러오지 못했습니다. 센서 위치는 지도에 표시됩니다.";
