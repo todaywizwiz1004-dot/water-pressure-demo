@@ -209,7 +209,6 @@ main{max-width:1410px;margin:auto;padding:23px 36px 36px 112px}.top,.title,.pane
 .guide-restore { min-height: 32px; }
 .guide-avatar { width: 54px; }
 
-.guide-idle { color: var(--muted); font-size: 13px; }
 main:has(> .guide) { padding-bottom: var(--guide-clearance, 100px); }
 main > .guide {
   position: fixed;
@@ -231,22 +230,33 @@ main > .guide.guide-shown { pointer-events: none; }
   align-items: end;
   gap: 10px;
 }
-.guide-idle, .guide-bubble {
+.guide-bubble {
   grid-area: message;
-  width: 100%;
+  width: min(100%, 340px);
   margin: 0;
-  padding: 8px 35px 8px 12px;
+  padding: 10px 35px 11px 13px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 13px 13px 4px 13px;
   background: #142431;
   pointer-events: auto;
 }
-.guide-idle { padding-right: 12px; overflow-wrap: anywhere; }
 .guide-controls { grid-area: controls; justify-items: center; pointer-events: auto; }
 .guide-line { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-.guide-line p { display: inline; margin: 0 2px 0 8px; }
+.guide-line p { margin: 4px 0 0; }
+.guide-bubble::after {
+  content: "";
+  position: absolute;
+  right: -6px;
+  bottom: 14px;
+  width: 10px;
+  height: 10px;
+  border-right: 1px solid #c58d59;
+  border-top: 1px solid #c58d59;
+  background: #2b221e;
+  transform: rotate(45deg);
+}
 .guide-restore { justify-self: end; }
-dialog > .guide { width: 100%; }
+dialog > .guide { width: fit-content; max-width: 100%; }
 @media (max-width: 800px) {
   main > .guide { --guide-right: 12px; --guide-left-limit: 12px; }
   main > .guide.guide-hosted { --guide-right: min(150px, 30vw); }

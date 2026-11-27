@@ -530,99 +530,6 @@ window.addEventListener("resize", () => plots.forEach((draw) => draw()));
 navigate();
 refresh();
 
-const guideContent = {
-  dashboardLayout: ["대시보드형", "압력 그래프, 지도, 센서 상태를 기존 카드 배치로 봐요."],
-  mapLayout: ["지도형", "지도를 배경으로 두고 센서 상태와 압력 그래프를 함께 봐요."],
-  live: ["실시간 관제", "가상 센서의 현재 압력과 통신 상태를 보는 화면이에요."],
-  surge: ["수충격 위치 추정", "두 센서에 압력파가 도착한 시각을 비교해서 충격이 시작된 위치를 추정해요."],
-  history: ["기록 조회", "과거 압력 변화와 그때 발생한 알림을 찾아볼 수 있어요."],
-  clock: ["화면 갱신 시각", "서버에서 관제 데이터를 읽어 온 한국 시각이에요. 센서가 마지막으로 데이터를 보낸 시각은 센서별 상태에서 확인해 주세요."],
-  total: ["전체 센서", "이 화면에서 감시하는 가상 압력 센서의 수예요."],
-  normal: ["정상", "최근 데이터가 들어오고, 현재 적용되는 압력 경고가 없는 센서예요."],
-  warning: ["경고", "압력이 정상 범위를 벗어났거나, 짧은 시간에 크게 변한 센서예요."],
-  offline: ["통신 두절", "정해진 시간 동안 데이터가 들어오지 않은 센서예요. 화면에 남은 압력은 마지막 측정값이에요."],
-  pressure: ["압력 추이", "선은 시간에 따른 압력이고, 청록색 영역은 정상 범위예요. 붉은 점은 이상 측정값, 끊어진 구간은 빠진 데이터예요."],
-  sensor: ["그래프에서 볼 센서", "측정 지점을 고르면 그 센서의 최근 압력만 그래프에 표시돼요."],
-  distribution: ["센서 상태 분포", "원 가운데 숫자는 전체 중 정상인 센서 수예요. 범례에서 경고와 통신 두절 건수를 확인할 수 있어요."],
-  map: ["부천시 센서 지도", "부천시 지도에 시연용 센서를 표시했어요. 마커를 선택하면 해당 센서의 압력 그래프로 이동해요."],
-  mapPin: ["지도 센서 마커", "색은 현재 상태를 뜻해요. 청록은 정상, 주황은 경고, 회색은 통신 두절이에요. 선택하면 해당 센서의 압력을 볼 수 있어요."],
-  sensorDetail: ["센서 상세 보기", "센서를 선택하면 마지막 측정값, 최근 압력 범위와 이 센서의 알림을 볼 수 있어요."],
-  sensors: ["센서별 상태", "센서마다 마지막 압력과 수신 시각을 보여줘요. 통신이 끊겼거나 경고가 있는 센서가 위에 나와요."],
-  events: ["알림 내역", "발생 시각은 이상이 생긴 때, 수신 시각은 서버가 확인한 때예요. 통신 복구 후 밀린 데이터가 들어오면 두 시각이 다를 수 있어요."],
-  source: ["발생 위치", "가상 관로에서 수충격이 시작될 곳을 정해요. 숫자는 센서 A에서부터의 거리예요."],
-  estimated: ["추정 위치", "두 센서의 감지 시간차와 가정한 압력파 속도로 계산한 위치예요. 센서 A에서부터 잰 거리예요."],
-  delay: ["감지 시간차", "센서 A와 B가 같은 압력파를 감지한 시각의 차이예요. 1,000ms는 1초예요."],
-  error: ["모의 위치와 차이", "직접 설정한 발생 위치와 계산한 추정 위치가 몇 미터 차이 나는지 보여줘요."],
-  pipe: ["가상 관로", "선 양 끝에 센서 A와 B가 있어요. 채운 점은 추정 위치, 테두리만 있는 원은 직접 설정한 발생 위치예요."],
-  waves: ["센서별 모의 압력파", "청록색은 센서 A, 파란색은 센서 B의 파형이에요. 각 파형의 점은 센서에서 압력 변화를 처음 감지한 시각이에요."],
-  start: ["시작 시각", "이 한국 시각부터 측정값과 알림을 찾아요."],
-  end: ["종료 시각", "이 한국 시각까지 기록을 찾아요. 시작 시각보다 뒤로 설정해 주세요."],
-  historySensor: ["조회할 센서", "한 지점만 골라 보거나 전체 센서의 기록을 비교할 수 있어요."],
-  search: ["기록 조회 실행", "선택한 기간과 센서에 맞춰 압력 그래프와 해당 기간의 알림을 불러와요."],
-  csv: ["CSV 다운로드", "조회한 센서의 원본 측정값을 엑셀에서 열 수 있는 CSV 파일로 받아요."],
-  historyChart: ["과거 압력 추이", "선택한 기간의 압력을 시간순으로 볼 수 있어요. 긴 기간은 화면이 읽기 쉽도록 일정 간격으로 평균을 내요."],
-  lastPressure: ["마지막 압력", "센서가 마지막으로 잰 물의 압력이에요."],
-  normalRange: ["정상 범위", "이 시연에서 압력이 보통으로 판단되는 구간이에요."],
-  measured: ["마지막 측정 시각", "센서가 현장에서 마지막으로 압력을 잰 시각이에요."],
-  received: ["마지막 수신 시각", "서버가 이 센서의 데이터를 마지막으로 받은 시각이에요."],
-  minimum: ["최근 최저 압력", "최근 그래프에서 가장 낮았던 압력이에요."],
-  maximum: ["최근 최고 압력", "최근 그래프에서 가장 높았던 압력이에요."],
-  sampleCount: ["저장된 측정값", "최근 그래프에 사용할 수 있는 측정 기록 수예요."],
-  demo: ["시연 도구", "가상 센서에서 수충격이나 통신 두절을 일으켜 관제 화면이 어떻게 반응하는지 볼 수 있어요."],
-  demoSensor: ["시연 대상 센서", "상황을 재현할 가상 센서를 한 곳 선택해요."],
-  hammer: ["수충격 시연", "선택한 가상 센서에서 급격한 압력 변화를 만들어 그래프와 경고를 확인해요."],
-  outage: ["통신 두절 시연", "선택한 가상 센서가 잠시 데이터를 보내지 않게 해요. 화면에서 두절과 복구를 확인할 수 있어요."]
-};
-
-function guideReading(key, target) {
-  const shown = target?.querySelector("dd")?.textContent;
-  if (key === "estimated" && shown) return `센서 A에서 ${shown} 떨어진 곳에서 충격이 시작된 것으로 계산했어요.`;
-  if (key === "delay" && shown) return `두 센서가 같은 압력파를 ${shown} 간격으로 감지했어요. 1,000ms가 1초예요.`;
-  if (key === "error" && shown) return `직접 정해 둔 시작 위치와 계산한 위치의 차이가 ${shown}예요. 이 숫자는 가상 관로에서 나온 값이에요.`;
-  if (key === "source") return `센서 A에서 ${$("source").value}m 떨어진 곳에서 수충격을 일으키는 시나리오예요.`;
-  const detail = {
-    lastPressure: (v) => v === "—" ? "아직 이 센서가 잰 압력 기록이 없어요." : `센서가 마지막으로 잰 압력이 ${v}예요. 통신이 끊긴 상태라면 이전에 잰 값이에요.`,
-    normalRange: (v) => `이 시연의 정상 압력 범위는 ${v}예요. 범위를 벗어나면 압력 이상 경고가 나올 수 있어요.`,
-    measured: (v) => v === "기록 없음" ? "아직 센서가 잰 기록이 없어요." : `센서가 마지막으로 물의 압력을 잰 때는 ${v}이에요.`,
-    received: (v) => v === "기록 없음" ? "아직 서버에 도착한 기록이 없어요." : `서버가 이 센서의 데이터를 마지막으로 받은 때는 ${v}이에요. 통신 복구 뒤 밀린 값이 도착하면 측정 시각보다 늦을 수 있어요.`,
-    minimum: (v) => v === "—" ? "최근 구간에 비교할 압력 기록이 없어요." : `최근 구간에서 가장 낮았던 압력은 ${v}예요.`,
-    maximum: (v) => v === "—" ? "최근 구간에 비교할 압력 기록이 없어요." : `최근 구간에서 가장 높았던 압력은 ${v}예요.`,
-    sampleCount: (v) => `최근 구간에 압력 측정값 ${v}이 들어 있어요. 통신 두절 등으로 기록이 빠지면 건수가 줄어들어요.`,
-  };
-  if (shown && detail[key]) return detail[key](shown);
-  if (!snapshot) return "";
-  const {sensors, normal, unit} = snapshot;
-  const count = (status) => sensors.filter((sensor) => sensor.status === status).length;
-  switch (key) {
-    case "clock":
-      return `화면에 보이는 데이터는 한국 시각 ${time(snapshot.now)}에 읽어 왔어요. 각 센서의 측정 시각은 다를 수 있어요.`;
-    case "total":
-      return `가상 센서 ${sensors.length}곳을 감시 중이에요. 지도에서 각 센서 위치를 볼 수 있어요.`;
-    case "normal":
-      return `전체 ${sensors.length}곳 중 ${count("정상")}곳은 최근 데이터가 들어오고, 현재 압력 경고가 없어요.`;
-    case "warning":
-      return `현재 경고 센서는 ${count("경고")}곳이에요. 압력이 정상 범위를 벗어났거나 짧은 시간에 크게 변했을 때 경고가 표시돼요.`;
-    case "offline":
-      return `현재 ${count("통신 두절")}곳에서 일정 시간 동안 데이터가 들어오지 않았어요. 화면에 남은 압력은 이전 측정값이에요.`;
-    case "distribution":
-      return `가운데 숫자는 전체 ${sensors.length}곳 중 ${count("정상")}곳이 정상이라는 뜻이에요. 경고는 ${count("경고")}곳, 통신 두절은 ${count("통신 두절")}곳이에요.`;
-    case "pressure": {
-      const sensor = sensors.find((item) => item.sensor_id === $("sensor").value);
-      const reading = sensor?.last_pressure == null ? "" : `${sensor.name}의 마지막 압력은 ${formatPressure(sensor.last_pressure, unit)}예요. `;
-      return `${reading}압력은 물이 관 안쪽을 미는 힘의 세기예요. 청록색 배경은 이 시연의 정상 범위(${normal.join("~")} ${unit})를 뜻해요. 빨간 점은 이상 값이고, 선이 끊긴 곳은 데이터가 빠진 구간이에요.`;
-    }
-    case "sensorDetail":
-    case "mapPin": {
-      const sensor = sensors.find((item) => item.sensor_id === target?.dataset.sensorId);
-      if (!sensor) return "";
-      const reading = sensor.last_pressure == null ? "아직 압력 기록이 없어요." : `마지막으로 잰 압력은 ${formatPressure(sensor.last_pressure, unit)}예요.`;
-      return `${sensor.name}의 현재 상태는 ‘${sensor.status}’이에요. ${reading} ${key === "mapPin" ? "누르면 압력 그래프가 바뀌어요." : "누르면 측정 시각과 최근 알림을 볼 수 있어요."}`;
-    }
-    default:
-      return "";
-  }
-}
-
 function setupGuide() {
   const avatar = $("guide-toggle");
   const guide = $("guide");
@@ -634,7 +541,7 @@ function setupGuide() {
   const restore = $("guide-restore");
   const preferenceKey = "water-demo:guide-minimized";
   const main = document.querySelector("main");
-  const idle = $("guide-idle");
+  const minimize = $("guide-minimize");
   new ResizeObserver(() => {
     if (guide.parentElement !== main) return;
     const height = Math.ceil(guide.getBoundingClientRect().height);
@@ -655,15 +562,11 @@ function setupGuide() {
     preference = String(value);
     try { localStorage.setItem(preferenceKey, preference); }
     catch { /* 브라우저가 설정 저장을 제한할 수 있습니다. */ }
-    (value ? restore : avatar).focus({preventScroll: true});
+    (value ? restore : minimize).focus({preventScroll: true});
   }
 
-  $("guide-minimize").addEventListener("click", () => setMinimized(true, true));
-  restore.addEventListener("click", () => {
-    setMinimized(false, true);
-    showCurrentPage();
-
-  });
+  minimize.addEventListener("click", () => setMinimized(true, true));
+  restore.addEventListener("click", () => setMinimized(false, true));
   setMinimized(preference === "true");
 
   function syncGuide() {
@@ -672,14 +575,6 @@ function setupGuide() {
     restore.hidden = visible;
     guide.classList.toggle("guide-shown", visible);
     guide.classList.toggle("guide-alert", alertActive);
-  }
-
-  function show(key, target) {
-    if (minimized || alertActive) return;
-    const content = guideContent[key];
-    if (!content) return;
-    const [title, fallback] = content;
-    displayMessage(title, guideReading(key, target) || fallback);
   }
 
   function displayMessage(title, body) {
@@ -691,21 +586,19 @@ function setupGuide() {
       avatar.classList.add("is-speaking");
     }
     bubble.hidden = false;
-    idle.hidden = true;
-    avatar.setAttribute("aria-expanded", "true");
   }
   function hide() {
     clearTimeout(alertTimer);
     alertActive = false;
     syncGuide();
     bubble.hidden = true;
-    idle.hidden = minimized;
     avatar.classList.remove("is-speaking");
-    avatar.setAttribute("aria-expanded", "false");
   }
   document.addEventListener("sensor-alert", ({detail: sensors}) => {
     clearTimeout(alertTimer);
     alertActive = true;
+    const openDialog = document.querySelector("dialog[open]");
+    if (openDialog) openDialog.append(guide);
     syncGuide();
     const title = sensors.some((sensor) => sensor.status === "통신 두절") ? "센서 통신 두절" : "센서 경고";
     const message = sensors.map((sensor) => {
@@ -718,39 +611,17 @@ function setupGuide() {
     displayMessage(title, message);
     alertTimer = setTimeout(hide, 12000);
   });
-  for (const type of ["pointerover", "focusin"]) {
-    document.addEventListener(type, (event) => {
-      const target = event.target.closest("[data-guide]");
-      if (!target) return;
-      if (type === "pointerover" && (event.pointerType === "touch" || event.relatedTarget?.closest?.("[data-guide]") === target)) return;
-      show(target.dataset.guide, target);
-    });
-  }
-  document.querySelectorAll(".rail a").forEach((link) => {
-    link.addEventListener("click", () => show(link.dataset.guide || "live"));
-  });
-  $("source").addEventListener("change", () => show("source", $("source")));
   avatar.addEventListener("animationend", () => avatar.classList.remove("is-speaking"));
-  function showCurrentPage() {
-    if (sensorDialog.open) { show("lastPressure", $("detail-readings").firstElementChild); return; }
-    show(dialog.open ? "demo" : document.querySelector(".page:not([hidden])").id);
-  }
-  avatar.addEventListener("click", () => {
-    if (!bubble.hidden) { hide(); return; }
-    showCurrentPage();
+  $("guide-close").addEventListener("click", () => {
+    hide();
+    (minimized ? restore : minimize).focus({preventScroll: true});
   });
-  $("guide-close").addEventListener("click", () => { hide(); (minimized ? restore : avatar).focus({preventScroll: true}); });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !dialog.open && !sensorDialog.open) hide();
   });
-  $("demo-open").addEventListener("click", () => { dialog.append(guide); show("demo"); });
-  dialog.addEventListener("close", () => { main.append(guide); hide(); });
-  $("sensors").addEventListener("click", () => {
-    if (!sensorDialog.open) return;
-    sensorDialog.append(guide);
-    show("lastPressure", $("detail-readings").firstElementChild);
-  });
-  sensorDialog.addEventListener("close", () => { main.append(guide); hide(); });
+  for (const modal of [dialog, sensorDialog]) {
+    modal.addEventListener("close", () => main.append(guide));
+  }
 
   // Streamlit 바깥 프레임이 스크롤될 때 메뉴와 하단 안내를 보이는 영역에 맞춥니다.
   function positionRail() {
