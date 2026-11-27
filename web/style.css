@@ -197,3 +197,75 @@ main{max-width:1410px;margin:auto;padding:23px 36px 36px 112px}.top,.title,.pane
   #live[data-layout="map"] .sensor-map { height: clamp(300px, 57vw, 500px); }
 }
 @media (max-width: 540px) { #live .title { align-items: flex-start; flex-direction: column; } }
+
+.guide-controls { display: grid; justify-items: end; gap: 4px; }
+.guide-small {
+  padding: 4px 8px;
+  color: #d8edf1;
+  background: #182936;
+  border: 1px solid #426473;
+  border-radius: 7px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.guide-small:hover { background: #24434d; }
+.guide-restore { min-height: 32px; }
+.guide-avatar { width: 54px; }
+
+.guide-idle { color: var(--muted); font-size: 13px; }
+body.guide-shown > .guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  padding: 13px;
+  background: #101a26;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+body.guide-shown > .guide .guide-controls,
+dialog > .guide .guide-controls {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+}
+body.guide-shown > .guide .guide-bubble,
+dialog > .guide .guide-bubble {
+  width: 100%;
+  box-shadow: none;
+  border-radius: 8px;
+}
+@media (min-width: 1280px) {
+  body.guide-shown > main { padding-right: 276px; }
+  body.guide-shown > .guide {
+    inset: calc(var(--rail-top, 0px) + 16px) 16px auto auto;
+    width: 242px;
+    max-height: calc(var(--rail-height, 100vh) - 32px);
+    overflow-y: auto;
+  }
+}
+@media (max-width: 1279px) {
+  body.guide-shown > .guide {
+    position: relative;
+    inset: auto;
+    margin: 12px 20px 0 112px;
+    max-width: none;
+    scroll-margin-top: 72px;
+  }
+}
+@media (max-width: 800px) {
+  body.guide-shown > .guide { margin: 74px 16px 0; }
+  body.guide-shown > main { padding-top: 16px; }
+}
+dialog > .guide {
+  position: static;
+  display: grid;
+  max-width: none;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+dialog > .guide .guide-restore { justify-self: start; }
+body:not(.guide-shown) > .guide { right: 12px; }

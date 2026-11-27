@@ -606,8 +606,50 @@ function setupGuide() {
   const bubble = $("guide-bubble");
   const dialog = $("demo");
   const sensorDialog = $("sensor-detail");
+  const controls = $("guide-controls");
+  const restore = $("guide-restore");
+  const preferenceKey = "water-demo:guide-minimized";
+  const wideScreen = window.matchMedia("(min-width: 1280px)");
+  const main = document.querySelector("main");
+  const idle = $("guide-idle");
+  let preference = null;
+  let minimized = true;
+
+  try { preference = localStorage.getItem(preferenceKey); }
+  catch { /* 저장소 없이도 현재 화면의 숨기기는 적용됩니다. */ }
+
+  function setMinimized(value, focus = false) {
+    minimized = value;
+    hide();
+    controls.hidden = value;
+    restore.hidden = !value;
+    document.body.classList.toggle("guide-shown", !value);
+    requestAnimationFrame(() => {
+      sensorMap?.invalidateSize({pan: false});
+      if (snapshot && isLive()) fitSensorMap(snapshot.sensors);
+      plots.forEach((draw) => draw());
+    });
+    if (!focus) return;
+    preference = String(value);
+    try { localStorage.setItem(preferenceKey, preference); }
+    catch { /* 브라우저가 설정 저장을 제한할 수 있습니다. */ }
+    (value ? restore : avatar).focus({preventScroll: true});
+  }
+
+  $("guide-minimize").addEventListener("click", () => setMinimized(true, true));
+  restore.addEventListener("click", () => {
+    setMinimized(false, true);
+    showCurrentPage();
+    if (!wideScreen.matches && guide.parentElement === document.body) guide.scrollIntoView({block: "start"});
+  });
+  document.body.insertBefore(guide, main);
+  setMinimized(preference === null ? !wideScreen.matches : preference === "true");
+  wideScreen.addEventListener("change", () => {
+    setMinimized(preference === null ? !wideScreen.matches : preference === "true");
+  });
 
   function show(key, target) {
+    if (minimized) return;
     const content = guideContent[key];
     if (!content) return;
     const [title, fallback] = content;
@@ -620,10 +662,12 @@ function setupGuide() {
       avatar.classList.add("is-speaking");
     }
     bubble.hidden = false;
+    idle.hidden = true;
     avatar.setAttribute("aria-expanded", "true");
   }
   function hide() {
     bubble.hidden = true;
+    idle.hidden = minimized;
     avatar.classList.remove("is-speaking");
     avatar.setAttribute("aria-expanded", "false");
   }
@@ -640,22 +684,26 @@ function setupGuide() {
   });
   $("source").addEventListener("change", () => show("source", $("source")));
   avatar.addEventListener("animationend", () => avatar.classList.remove("is-speaking"));
+  function showCurrentPage() {
+    if (sensorDialog.open) { show("lastPressure", $("detail-readings").firstElementChild); return; }
+    show(dialog.open ? "demo" : document.querySelector(".page:not([hidden])").id);
+  }
   avatar.addEventListener("click", () => {
     if (!bubble.hidden) { hide(); return; }
-    show(sensorDialog.open ? "lastPressure" : dialog.open ? "demo" : document.querySelector(".page:not([hidden])").id);
+    showCurrentPage();
   });
   $("guide-close").addEventListener("click", () => { hide(); avatar.focus(); });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !dialog.open && !sensorDialog.open) hide();
   });
   $("demo-open").addEventListener("click", () => { dialog.append(guide); show("demo"); });
-  dialog.addEventListener("close", () => { document.body.append(guide); hide(); });
+  dialog.addEventListener("close", () => { document.body.insertBefore(guide, main); hide(); });
   $("sensors").addEventListener("click", () => {
     if (!sensorDialog.open) return;
     sensorDialog.append(guide);
     show("lastPressure", $("detail-readings").firstElementChild);
   });
-  sensorDialog.addEventListener("close", () => { document.body.append(guide); hide(); });
+  sensorDialog.addEventListener("close", () => { document.body.insertBefore(guide, main); hide(); });
 
   // Streamlit 프레임이 길어도 현재 브라우저에서 보이는 오른쪽 아래에 안내를 둡니다.
   function positionOverlays() {

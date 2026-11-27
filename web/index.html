@@ -98,6 +98,7 @@
     <div class="actions"><button id="detail-chart" type="button">압력 그래프 보기</button></div>
   </dialog>
   <aside class="guide" id="guide" aria-label="화면 안내">
+    <p id="guide-idle" class="guide-idle" hidden>수치나 버튼에 마우스를 올리면 여기에 설명이 나와요.</p>
     <div class="guide-bubble" id="guide-bubble" hidden>
       <button class="guide-close" id="guide-close" type="button" aria-label="안내 닫기">×</button>
       <div aria-live="polite" aria-atomic="true">
@@ -105,8 +106,14 @@
         <p id="guide-text"></p>
       </div>
     </div>
-    <button class="guide-avatar" id="guide-toggle" type="button" aria-label="물방울 안내 열기 또는 닫기"
-      aria-expanded="false" aria-controls="guide-bubble"><span class="guide-face" aria-hidden="true"></span></button>
+    <div class="guide-controls" id="guide-controls">
+      <button id="guide-minimize" class="guide-small" type="button">캐릭터 숨기기</button>
+      <button class="guide-avatar" id="guide-toggle" type="button" aria-label="물방울 안내 열기 또는 닫기"
+        aria-expanded="false" aria-controls="guide-bubble"><span class="guide-face" aria-hidden="true"></span></button>
+    </div>
+    <button id="guide-restore" class="guide-small guide-restore" type="button" aria-label="안내 캐릭터 보이기" hidden>
+      <span aria-hidden="true">💬</span> 보이기
+    </button>
   </aside>
 </body>
 </html>
