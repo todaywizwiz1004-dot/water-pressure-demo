@@ -203,18 +203,95 @@ function renderLive() {
     const span = element("span"); const dot = element("i"); dot.style.background = colors[i];
     span.append(dot, document.createTextNode(`${label} ${counts[i]}`)); return span;
   }));
-  const ordered = [...sensors].sort((a,b) => statusIndex(b.status)-statusIndex(a.status));
-  $("sensors").replaceChildren(...ordered.map((item) => {
-    const li = element("li"); const name = element("div"); const value = element("div", null, "reading");
-    name.append(element("strong", item.name), element("small", [item.sensor_id, item.detail].filter(Boolean).join(" · ")));
-    value.append(element("strong", item.last_pressure == null ? "—" : `${item.last_pressure.toFixed(2)} ${unit}`),
-      element("small", `${item.status} · ${time(item.last_received)}`));
-    li.append(name, value); return li;
-  }));
+  renderSensorRows(sensors, unit);
+  if ($("sensor-detail").open) renderSensorDetail();
   renderSensorMap(sensors);
   eventTable("events", events);
   liveChart();
 }
+
+const sensorRows = new Map();
+let detailSensorId;
+
+function renderSensorRows(sensors, unit) {
+  const list = $("sensors");
+  const focused = list.contains(document.activeElement) ? document.activeElement : null;
+  const ordered = [...sensors].sort((a, b) => statusIndex(b.status) - statusIndex(a.status));
+  ordered.forEach((sensor, index) => {
+    let row = sensorRows.get(sensor.sensor_id);
+    if (!row) {
+      row = element("li");
+      const button = element("button", null, "sensor-detail-button");
+      button.type = "button";
+      button.dataset.guide = "sensorDetail";
+      button.setAttribute("aria-haspopup", "dialog");
+      button.setAttribute("aria-label", `${sensor.name} 센서 상세 보기`);
+      const name = element("span");
+      name.append(element("strong", sensor.name), element("small"));
+      const reading = element("span", null, "reading");
+      reading.append(element("strong"), element("small"));
+      button.append(name, reading, element("span", "›", "sensor-chevron"));
+      button.lastElementChild.setAttribute("aria-hidden", "true");
+      button.onclick = () => {
+        detailSensorId = sensor.sensor_id;
+        renderSensorDetail();
+        $("sensor-detail").showModal();
+      };
+      row.append(button);
+      sensorRows.set(sensor.sensor_id, row);
+    }
+    const [name, reading] = row.firstElementChild.children;
+    name.lastElementChild.textContent = [sensor.sensor_id, sensor.detail].filter(Boolean).join(" · ");
+    reading.firstElementChild.textContent = formatPressure(sensor.last_pressure, unit);
+    reading.lastElementChild.textContent = `${sensor.status} · ${time(sensor.last_received)}`;
+    if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
+  });
+  if (focused && document.activeElement !== focused) focused.focus({preventScroll: true});
+}
+
+function formatPressure(value, unit) {
+  return value == null ? "—" : `${value.toFixed(2)} ${unit}`;
+}
+
+function detailFields(id, values) {
+  $(id).replaceChildren(...values.map(([label, value]) => {
+    const field = element("div");
+    field.append(element("dt", label), element("dd", value));
+    return field;
+  }));
+}
+
+function renderSensorDetail() {
+  const sensor = snapshot.sensors.find((item) => item.sensor_id === detailSensorId);
+  if (!sensor) return;
+  const unit = snapshot.unit;
+  const dateTime = (value) => value ? value.slice(0, 19).replace("T", " ") : "기록 없음";
+  const measurements = snapshot.readings.filter((item) => item.sensor_id === sensor.sensor_id);
+  const pressures = measurements.map((item) => item.pressure).filter(Number.isFinite);
+  const recentMinutes = Math.round((seconds(snapshot.now) - seconds(snapshot.start)) / 60);
+  $("detail-title").textContent = sensor.name;
+  $("detail-subtitle").textContent = [sensor.sensor_id, sensor.status, sensor.detail].filter(Boolean).join(" · ");
+  $("detail-window").textContent = `최근 ${recentMinutes}분 압력`;
+  detailFields("detail-readings", [
+    ["마지막 압력", formatPressure(sensor.last_pressure, unit)],
+    ["정상 범위", `${snapshot.normal.join(" ~ ")} ${unit}`],
+    ["마지막 측정 (한국 시각)", dateTime(sensor.last_measured)],
+    ["마지막 수신 (한국 시각)", dateTime(sensor.last_received)]
+  ]);
+  detailFields("detail-summary", [
+    ["최저", formatPressure(pressures.length ? Math.min(...pressures) : null, unit)],
+    ["최고", formatPressure(pressures.length ? Math.max(...pressures) : null, unit)],
+    ["저장된 측정값", `${pressures.length}건`]
+  ]);
+  eventTable("detail-events", snapshot.events.filter((event) => event.sensor_id === sensor.sensor_id).slice(0, 5));
+}
+
+$("detail-chart").onclick = () => {
+  $("sensor-detail").close();
+  $("sensor").value = detailSensorId;
+  liveChart();
+  $("pressure").scrollIntoView({block: "center"});
+};
 
 let sensorMap;
 const mapPins = new Map();
@@ -318,6 +395,10 @@ function navigate(requested = location.hash.slice(1)) {
     else link.removeAttribute("aria-current");
   }
   window.scrollTo(0, 0);
+  if (bridge) {
+    // 웹 화면을 감싸는 관제 페이지의 스크롤도 처음으로 돌립니다.
+    window.frameElement?.closest('[data-testid="stMain"]')?.scrollTo(0, 0);
+  }
   if (page === "surge") showSurge();
   if (page === "live") {
     liveChart();
@@ -403,6 +484,7 @@ const guideContent = {
   distribution: ["센서 상태 분포", "원 가운데 숫자는 전체 중 정상인 센서 수예요. 범례에서 경고와 통신 두절 건수를 확인할 수 있어요."],
   map: ["부천시 센서 지도", "부천시 지도에 시연용 센서를 표시했어요. 마커를 선택하면 해당 센서의 압력 그래프로 이동해요."],
   mapPin: ["지도 센서 마커", "색은 현재 상태를 뜻해요. 청록은 정상, 주황은 경고, 회색은 통신 두절이에요. 선택하면 해당 센서의 압력을 볼 수 있어요."],
+  sensorDetail: ["센서 상세 보기", "센서를 선택하면 마지막 측정값, 최근 압력 범위와 이 센서의 알림을 볼 수 있어요."],
   sensors: ["센서별 상태", "센서마다 마지막 압력과 수신 시각을 보여줘요. 통신이 끊겼거나 경고가 있는 센서가 위에 나와요."],
   events: ["알림 내역", "발생 시각은 이상이 생긴 때, 수신 시각은 서버가 확인한 때예요. 통신 복구 후 밀린 데이터가 들어오면 두 시각이 다를 수 있어요."],
   source: ["발생 위치", "가상 관로에서 수충격이 시작될 곳을 정해요. 숫자는 센서 A에서부터의 거리예요."],
@@ -472,24 +554,29 @@ function setupGuide() {
   dialog.addEventListener("close", () => { document.body.append(guide); hide(); });
 
   // Streamlit 프레임이 길어도 현재 브라우저에서 보이는 오른쪽 아래에 안내를 둡니다.
-  function positionGuide() {
+  function positionOverlays() {
     let owner = window;
     let top = 0;
+    let visibleTop = 0;
     let bottom = window.innerHeight;
     try {
       while (owner !== owner.parent && owner.frameElement) {
         top += owner.frameElement.getBoundingClientRect().top;
         owner = owner.parent;
+        const header = owner.document.querySelector('[data-testid="stHeader"]');
+        visibleTop = Math.max(visibleTop, (header?.getBoundingClientRect().bottom ?? 0) - top);
         bottom = Math.min(bottom, owner.innerHeight - top);
       }
     } catch { /* 접근할 수 없는 부모 프레임은 브라우저가 정한 범위를 사용합니다. */ }
+    document.documentElement.style.setProperty("--rail-top", `${visibleTop}px`);
+    document.documentElement.style.setProperty("--rail-height", `${Math.max(0, bottom - visibleTop)}px`);
     guide.style.setProperty("--guide-bottom", `${Math.max(0, window.innerHeight - bottom)}px`);
   }
 
   let frame = 0;
   function requestPosition() {
     if (frame) return;
-    frame = requestAnimationFrame(() => { frame = 0; positionGuide(); });
+    frame = requestAnimationFrame(() => { frame = 0; positionOverlays(); });
   }
   let owner = window;
   try {

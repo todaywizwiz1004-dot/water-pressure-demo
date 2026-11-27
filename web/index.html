@@ -39,7 +39,7 @@
           <div class="sensor-map" id="map" aria-label="부천시 가상 센서 지도"></div>
           <p id="map-status" role="status" hidden></p>
         </article>
-        <article class="panel" data-guide="sensors" tabindex="0"><h2>센서별 상태</h2><ul class="sensors" id="sensors"></ul></article>
+        <article class="panel" data-guide="sensors" tabindex="0"><h2>센서별 상태</h2><p>센서를 선택하면 상세 정보를 볼 수 있어요.</p><ul class="sensors" id="sensors"></ul></article>
         <article class="panel wide" data-guide="events" tabindex="0"><h2>최근 알림</h2><div id="events"></div></article>
       </div>
     </section>
@@ -75,6 +75,18 @@
     <label>대상 센서<select id="demo-sensor" data-guide="demoSensor"></select></label>
     <div class="actions"><button data-command="hammer" data-guide="hammer">수충격 시연</button><button data-command="outage" data-guide="outage" class="secondary">통신 두절 시연</button></div>
     <p id="command-result" role="status"></p>
+  </dialog>
+  <dialog id="sensor-detail" class="sensor-detail" aria-labelledby="detail-title">
+    <form method="dialog" class="dialog-head">
+      <div><h2 id="detail-title"></h2><p id="detail-subtitle"></p></div>
+      <button class="secondary" aria-label="센서 상세 닫기">닫기</button>
+    </form>
+    <dl id="detail-readings" class="detail-readings"></dl>
+    <h3 id="detail-window">최근 압력</h3>
+    <dl id="detail-summary" class="detail-readings"></dl>
+    <h3>이 센서의 최근 알림</h3>
+    <div id="detail-events"></div>
+    <div class="actions"><button id="detail-chart" type="button">압력 그래프 보기</button></div>
   </dialog>
   <aside class="guide" id="guide" aria-label="화면 안내">
     <div class="guide-bubble" id="guide-bubble" hidden>

@@ -77,3 +77,41 @@ main{max-width:1410px;margin:auto;padding:23px 36px 36px 112px}.top,.title,.pane
   .guide-avatar.is-speaking .guide-face { animation: none; }
 }
 [data-guide][tabindex]:focus-visible { outline: 2px solid #68dcd1; outline-offset: 3px; }
+
+/* 바깥 호스팅 화면이 스크롤될 때도 메뉴는 보이는 영역에 고정합니다. */
+.rail {
+  inset: var(--rail-top, 0px) auto auto 0;
+  height: var(--rail-height, 100dvh);
+  overflow-y: auto;
+}
+@media (max-width: 800px) {
+  .rail { position: fixed; inset: var(--rail-top, 0px) 0 auto 0; height: 59px; }
+  main { padding-top: 75px; }
+}
+
+.sensors li { padding: 0; }
+.sensor-detail-button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 12px;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 2px;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+}
+.sensor-detail-button:hover { background: #172a38; }
+.sensor-chevron { color: #83dcd1; text-align: right; font-size: 19px; }
+.sensor-detail { width: min(680px, calc(100% - 30px)); }
+.sensor-detail h3 { font-size: 14px; margin: 16px 0 6px; }
+.sensor-detail .table { max-height: 160px; }
+.detail-readings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.detail-readings div { padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; }
+.detail-readings dt { font-size: 12px; color: var(--muted); }
+.detail-readings dd { margin: 3px 0 0; font-variant-numeric: tabular-nums; }
