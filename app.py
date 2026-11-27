@@ -26,7 +26,7 @@ STATUS_COLOR = {
     rules.ST_OFFLINE: "#667587",
 }
 
-st.set_page_config(page_title="상수도 관망 압력 관제 데모", layout="wide")
+st.set_page_config(page_title="상수도 관망 압력 관제 데모", layout="wide", initial_sidebar_state="collapsed")
 
 
 
@@ -62,14 +62,24 @@ st.markdown(
     """
     <style>
     .stale-element, [data-stale="true"] { opacity: 1 !important; transition: none !important; }
-    .block-container { max-width: 1440px; padding-top: 3.75rem; }
-    .block-container h1 { font-size: clamp(1.9rem, 4vw, 3rem); letter-spacing: -.055em; }
+    .block-container { max-width: 1280px; padding-top: 3rem; }
+    .block-container h1 { font-size: clamp(1.8rem, 4vw, 2.7rem); letter-spacing: -.055em; padding-bottom: .2rem; }
     .block-container h3 { font-size: 1.15rem; letter-spacing: -.025em; }
-    [data-testid="stMetric"] {
-        background: #fff; border: 1px solid #dce5ea; border-radius: 12px;
-        padding: 1rem 1.1rem; min-width: 0;
+    .network-summary {
+        background: #102a39; color: #fff; border-radius: 18px; padding: 1.35rem 1.65rem;
+        display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: 1rem 2rem;
     }
-    [data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; }
+    .network-summary small { color: #c2d4df; font-size: .8rem; }
+    .network-summary h2 { color: inherit; font-size: clamp(1.3rem, 3vw, 1.95rem); margin: .25rem 0; padding: 0; letter-spacing: -.045em; }
+    .network-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+    .network-counts div { border-left: 1px solid #526877; padding-left: .85rem; }
+    .network-counts dt { font-size: .8rem; color: #c2d4df; }
+    .network-counts dd { margin: 0; font-size: 1.55rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .network-counts .warning { color: #ffadad; }
+    @media (max-width: 700px) {
+        .network-summary { grid-template-columns: 1fr; padding: 1.1rem; }
+        .network-counts div:first-child { border-left: 0; padding-left: 0; }
+    }
     .sensor-list { display: grid; margin: 0; padding: 0; list-style: none; }
     .sensor-row {
         display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
@@ -99,13 +109,31 @@ def load_current_status(conn, now: datetime):
 
 
 # ═══════════════ 2단계: 상태 카드 ═══════════════
-def draw_status_cards(status_df):
+def draw_network_summary(status_df, now):
     counts = status_df["status"].value_counts()
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("전체 센서", len(status_df))
-    c2.metric("정상", int(counts.get(rules.ST_NORMAL, 0)))
-    c3.metric("경고", int(counts.get(rules.ST_WARNING, 0)))
-    c4.metric("통신 두절", int(counts.get(rules.ST_OFFLINE, 0)))
+    normal = counts.get(rules.ST_NORMAL, 0)
+    warning = counts.get(rules.ST_WARNING, 0)
+    offline = counts.get(rules.ST_OFFLINE, 0)
+    heading = f"{warning + offline}개 센서 확인 필요" if warning or offline else "모든 센서 정상"
+    warning_class = ' class="warning"' if warning else ""
+    offline_class = ' class="warning"' if offline else ""
+    st.markdown(
+        f"""
+        <section class="network-summary" aria-label="관망 상태 요약">
+          <div>
+            <small>부천시 관망 · 센서 {len(status_df)}개</small>
+            <h2>{heading}</h2>
+            <small>{now:%H:%M:%S} 갱신 · 한국 시각</small>
+          </div>
+          <dl class="network-counts">
+            <div><dt>정상</dt><dd>{normal}</dd></div>
+            <div><dt>경고</dt><dd{warning_class}>{warning}</dd></div>
+            <div><dt>통신 두절</dt><dd{offline_class}>{offline}</dd></div>
+          </dl>
+        </section>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 # ═══════════════ 2단계: 센서 위치 지도 ═══════════════
@@ -218,7 +246,7 @@ def draw_live_chart(conn, status_df, now):
     sid = st.selectbox("센서 선택", list(names), format_func=lambda s: f"{s} · {names[s]}", key="live_sensor")
     start = now - timedelta(minutes=config.LIVE_WINDOW_MIN)
     raw = db.read_readings(conn, start, now, [sid])
-    fig = pressure_figure(raw, names, (start, now))
+    fig = pressure_figure(raw, names, (start, now), height=310)
 
     # 통신 두절 중이면 마지막 데이터 이후 구간을 회색으로 칠해 표시
     row = status_df.set_index("sensor_id").loc[sid]
@@ -268,22 +296,21 @@ def live_section():
         if status_df["last_received"].isna().all() or rules.is_offline(status_df["last_received"].max(), now):
             st.warning("최근 데이터가 없습니다. 시뮬레이터(simulator.py)가 켜져 있는지 확인해 주세요.")
 
-        st.caption(f"마지막 갱신 {now:%Y-%m-%d %H:%M:%S} · {config.REFRESH_SEC}초마다 자동 새로고침")
-        draw_status_cards(status_df)
+        draw_network_summary(status_df, now)
 
-        left, right = st.columns([3, 2])
+        left, right = st.columns([3, 2], gap="medium")
         with left:
-            st.subheader("센서 지도")
-            draw_map(status_df)
+            st.subheader("압력 추이")
+            draw_live_chart(conn, status_df, now)
         with right:
             st.subheader("센서별 상태")
             st.caption("마지막 측정 압력과 수신 시각")
             draw_sensor_table(status_df)
 
-        left, right = st.columns([3, 2])
+        left, right = st.columns([3, 2], gap="medium")
         with left:
-            st.subheader("압력 추이")
-            draw_live_chart(conn, status_df, now)
+            st.subheader("센서 지도")
+            draw_map(status_df)
         with right:
             st.subheader("최근 알림")
             draw_alerts(conn)
@@ -412,7 +439,7 @@ def sidebar():
 
 # ═══════════════ 화면 구성 ═══════════════
 st.title("상수도 압력 관제")
-st.caption(f"{len(config.SENSORS)}개 가상 센서로 부천시 상수도 관망을 시연합니다.")
+st.caption("가상 센서 데이터로 동작하는 관제 시연")
 sidebar()
 
 live_tab, history_tab = st.tabs(["실시간 관제", "기록 조회"])
