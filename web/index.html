@@ -21,8 +21,17 @@
   <main>
     <header class="top"><p>부천시 가상 관망 <span>시연</span></p><time id="clock" data-guide="clock" tabindex="0"></time></header>
     <p id="notice" role="status" hidden></p>
-    <section id="live" class="page">
-      <div class="title"><h1>상수도 압력 관제</h1><button id="demo-open" data-guide="demo" class="secondary">시연 도구</button></div>
+    <section id="live" class="page" data-layout="dashboard">
+      <div class="title">
+        <h1>상수도 압력 관제</h1>
+        <div class="view-actions">
+          <div class="view-switch" role="group" aria-label="관제 화면 배치">
+            <button type="button" data-layout-option="dashboard" data-guide="dashboardLayout" aria-pressed="true">대시보드형</button>
+            <button type="button" data-layout-option="map" data-guide="mapLayout" aria-pressed="false">지도형</button>
+          </div>
+          <button id="demo-open" data-guide="demo" class="secondary">시연 도구</button>
+        </div>
+      </div>
       <dl class="metrics" id="metrics"></dl>
       <div class="panels">
         <article class="panel" data-guide="pressure" tabindex="0">

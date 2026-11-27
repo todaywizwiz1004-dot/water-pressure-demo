@@ -115,3 +115,85 @@ main{max-width:1410px;margin:auto;padding:23px 36px 36px 112px}.top,.title,.pane
 .detail-readings div { padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; }
 .detail-readings dt { font-size: 12px; color: var(--muted); }
 .detail-readings dd { margin: 3px 0 0; font-variant-numeric: tabular-nums; }
+
+.view-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.view-switch { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: #0d1722; }
+.view-switch button { padding: 5px 10px; background: transparent; color: var(--muted); font-size: 13px; }
+.view-switch button[aria-pressed="true"] { color: #a2fcf0; background: #17363f; }
+
+@media (min-width: 1001px) {
+  main:has(#live[data-layout="map"]:not([hidden])) { max-width: none; }
+  #live[data-layout="map"] .panels {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(255px, 300px);
+    grid-template-rows: minmax(363px, 1fr) auto;
+    grid-template-areas: "distribution sensors" "pressure events";
+    align-items: start;
+    min-height: 710px;
+    padding: 16px;
+    gap: 12px 18px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  #live[data-layout="map"] [data-guide="map"].panel {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  #live[data-layout="map"] .sensor-map { height: 100%; border-radius: 0; }
+  #live[data-layout="map"] [data-guide="map"] > .panel-head {
+    position: absolute;
+    z-index: 500;
+    top: 13px;
+    left: 52px;
+    padding: 7px 11px;
+    border: 1px solid #4a6474;
+    border-radius: 8px;
+    background: #101d28ec;
+    pointer-events: none;
+  }
+  #live[data-layout="map"] #map-status {
+    position: absolute;
+    z-index: 500;
+    left: 52px;
+    top: 79px;
+    background: #101d28;
+    padding: 5px 9px;
+  }
+  #live[data-layout="map"] .panels > .panel:not([data-guide="map"]) {
+    position: relative;
+    z-index: 1;
+    background: #101c28f2;
+    border-color: #3c5364;
+    box-shadow: 0 8px 28px #02060890;
+  }
+  #live[data-layout="map"] .distribution {
+    grid-area: distribution;
+    justify-self: start;
+    margin-top: 75px;
+    width: 170px;
+    padding: 11px;
+  }
+  #live[data-layout="map"] .distribution .donut { width: 84px; margin: 8px auto; }
+  #live[data-layout="map"] .distribution .donut strong { font-size: 18px; }
+  #live[data-layout="map"] .distribution .legend { gap: 4px 8px; }
+  #live[data-layout="map"] [data-guide="sensors"].panel { grid-area: sensors; }
+  #live[data-layout="map"] [data-guide="pressure"].panel { grid-area: pressure; align-self: end; width: min(100%, 460px); }
+  #live[data-layout="map"] #pressure { height: 163px; }
+  #live[data-layout="map"] [data-guide="events"].panel { grid-area: events; align-self: end; }
+  #live[data-layout="map"] #events .table { max-height: 180px; }
+  #live[data-layout="map"] #events table { min-width: 540px; }
+  #live[data-layout="map"] .sensor-map .leaflet-control-attribution { margin-right: 320px; }
+}
+
+@media (max-width: 1000px) {
+  #live[data-layout="map"] .panels > [data-guide="map"] { order: -1; grid-column: 1 / -1; }
+  #live[data-layout="map"] .sensor-map { height: clamp(300px, 57vw, 500px); }
+}
+@media (max-width: 540px) { #live .title { align-items: flex-start; flex-direction: column; } }

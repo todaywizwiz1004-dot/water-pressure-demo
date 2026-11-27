@@ -322,7 +322,7 @@ function renderSensorMap(sensors) {
     });
     tiles.on("loading", () => { message.hidden = true; });
     tiles.addTo(sensorMap);
-    sensorMap.fitBounds(sensors.map((sensor) => [sensor.lat, sensor.lon]), {padding: [30, 30], maxZoom: 14});
+    fitSensorMap(sensors);
   }
   for (const sensor of sensors) {
     let pin = mapPins.get(sensor.sensor_id);
@@ -351,6 +351,33 @@ function renderSensorMap(sensors) {
     }
     pin.getElement().style.setProperty("--pin-color", colors[statusIndex(sensor.status)] ?? colors[2]);
   }
+}
+
+function fitSensorMap(sensors) {
+  if (!sensorMap || !sensors.length) return;
+  const size = sensorMap.getSize();
+  const floating = $("live").dataset.layout === "map" && window.matchMedia("(min-width: 1001px)").matches;
+  const padding = floating ? {
+    paddingTopLeft: [Math.min(200, size.x * .25), 70],
+    paddingBottomRight: [Math.min(330, size.x * .34), Math.min(275, size.y * .38)]
+  } : {padding: [30, 30]};
+  sensorMap.fitBounds(sensors.map((sensor) => [sensor.lat, sensor.lon]), {...padding, maxZoom: 14, animate: false});
+}
+
+for (const button of document.querySelectorAll("[data-layout-option]")) {
+  button.addEventListener("click", () => {
+    const layout = button.dataset.layoutOption;
+    if ($("live").dataset.layout === layout) return;
+    $("live").dataset.layout = layout;
+    for (const option of document.querySelectorAll("[data-layout-option]")) {
+      option.setAttribute("aria-pressed", String(option === button));
+    }
+    requestAnimationFrame(() => {
+      sensorMap?.invalidateSize({pan: false});
+      if (snapshot) fitSensorMap(snapshot.sensors);
+      liveChart();
+    });
+  });
 }
 
 async function refresh() {
@@ -471,6 +498,8 @@ navigate();
 refresh();
 
 const guideContent = {
+  dashboardLayout: ["대시보드형", "압력 그래프, 지도, 센서 상태를 기존 카드 배치로 봐요."],
+  mapLayout: ["지도형", "지도를 배경으로 두고 센서 상태와 압력 그래프를 함께 봐요."],
   live: ["실시간 관제", "가상 센서의 현재 압력과 통신 상태를 보는 화면이에요."],
   surge: ["수충격 위치 추정", "두 센서에 압력파가 도착한 시각을 비교해서 충격이 시작된 위치를 추정해요."],
   history: ["기록 조회", "과거 압력 변화와 그때 발생한 알림을 찾아볼 수 있어요."],
