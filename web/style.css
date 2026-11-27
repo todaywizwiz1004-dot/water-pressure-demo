@@ -33,7 +33,7 @@ main{max-width:1410px;margin:auto;padding:23px 36px 36px 112px}.top,.title,.pane
 .guide {
   position: fixed;
   right: clamp(14px, 3vw, 40px);
-  bottom: calc(14px + var(--guide-bottom, 0px));
+  bottom: calc(54px + var(--guide-bottom, 0px));
   z-index: 1100;
   display: flex;
   align-items: end;
