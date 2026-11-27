@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>상수도 압력 관제</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <aside class="rail" aria-label="화면 메뉴">
+    <a class="brand" href="#live" aria-label="상수도 압력 관제">수</a>
+    <a href="#live" aria-label="실시간 관제"><span aria-hidden="true">◫</span><small>관제</small></a>
+    <a href="#surge" aria-label="수충격 위치 추정"><span aria-hidden="true">∿</span><small>수충격</small></a>
+    <a href="#history" aria-label="기록 조회"><span aria-hidden="true">▤</span><small>기록</small></a>
+  </aside>
+  <main>
+    <header class="top"><p>부천시 가상 관망 <span>시연</span></p><time id="clock"></time></header>
+    <p id="notice" role="status" hidden></p>
+    <section id="live" class="page">
+      <div class="title"><h1>상수도 압력 관제</h1><button id="demo-open" class="secondary">시연 도구</button></div>
+      <dl class="metrics" id="metrics"></dl>
+      <div class="panels">
+        <article class="panel">
+          <div class="panel-head"><div><h2>압력 추이</h2><p id="pressure-caption">최근 측정값</p></div><select id="sensor" aria-label="압력 추이 센서"></select></div>
+          <canvas id="pressure" role="img" aria-label="선택한 센서의 최근 압력 추이"></canvas>
+        </article>
+        <article class="panel distribution">
+          <h2>센서 상태 분포</h2>
+          <div class="donut" id="donut"><div><strong id="ratio">—</strong><span>정상 센서</span></div></div>
+          <div class="legend" id="legend"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-head"><div><h2>센서 배치</h2><p>가상 좌표 기준</p></div></div>
+          <div class="sensor-map" id="map" aria-label="가상 센서 위치"></div>
+        </article>
+        <article class="panel"><h2>센서별 상태</h2><ul class="sensors" id="sensors"></ul></article>
+        <article class="panel wide"><h2>최근 알림</h2><div id="events"></div></article>
+      </div>
+    </section>
+    <section id="surge" class="page" hidden>
+      <div class="title"><h1>수충격 위치 추정</h1></div>
+      <article class="panel">
+        <label for="source">발생 위치 <strong id="source-value">350 m</strong></label>
+        <input id="source" type="range" min="0" max="1200" value="350">
+        <dl class="metrics" id="surge-metrics"></dl>
+        <div id="pipe" class="pipe"><span>센서 A</span><span>센서 B</span><i></i><b></b></div>
+        <p id="surge-description"></p>
+      </article>
+      <article class="panel"><h2>센서별 모의 압력파</h2><p><span class="a">센서 A</span> · <span class="b">센서 B</span></p>
+        <canvas id="waves" role="img" aria-label="센서 A와 B의 모의 압력파"></canvas></article>
+    </section>
+    <section id="history" class="page" hidden>
+      <div class="title"><h1>기록 조회</h1></div>
+      <article class="panel">
+        <form id="history-form">
+          <label>시작 (한국 시각)<input name="start" type="datetime-local" required></label>
+          <label>종료 (한국 시각)<input name="end" type="datetime-local" required></label>
+          <label>센서<select name="sensor" id="history-sensor"></select></label>
+          <button>조회</button><button class="secondary" id="csv" type="button" hidden>CSV 다운로드</button>
+        </form>
+        <p id="history-message" role="status">기간과 센서를 선택해 주세요.</p>
+        <canvas id="history-chart" role="img" aria-label="조회 기간의 센서 압력 추이" hidden></canvas>
+        <div id="history-events"></div>
+      </article>
+    </section>
+  </main>
+  <dialog id="demo">
+    <form method="dialog" class="dialog-head"><h2>시연 도구</h2><button class="secondary" aria-label="닫기">닫기</button></form>
+    <label>대상 센서<select id="demo-sensor"></select></label>
+    <div class="actions"><button data-command="hammer">수충격 시연</button><button data-command="outage" class="secondary">통신 두절 시연</button></div>
+    <p id="command-result" role="status"></p>
+  </dialog>
+</body>
+</html>
