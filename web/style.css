@@ -283,3 +283,19 @@ dialog > .guide { width: fit-content; max-width: 100%; }
   font-size: 17px;
   line-height: 1;
 }
+
+/* 원은 센서 위치를 중심으로 그리며, 크기와 색상은 최근 압력 변화량을 나타냅니다. */
+.sensor-icon.sensor-impact::before {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: var(--impact-size, 41px);
+  height: var(--impact-size, 41px);
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--impact-color, #ffb56a);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--impact-color, #ffb56a) 17%, transparent);
+  pointer-events: none;
+}
+.sensor-icon.sensor-impact .site-pin { position: relative; }

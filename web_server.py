@@ -32,12 +32,18 @@ def dashboard(conn):
     raw = db.read_readings(conn, start, now)
     recent = raw[raw.measured_at >= now - timedelta(seconds=config.WARNING_HOLD_SEC + 2)]
     status = rules.compute_status(db.read_latest(conn), recent, now)
+    marked = rules.mark_anomalies(raw)
+    changes = marked.groupby("sensor_id")["pressure"].diff().abs()
+    active = marked["hammer"] & (marked["measured_at"] >= now - timedelta(seconds=config.WARNING_HOLD_SEC))
+    peaks = changes[active].groupby(marked.loc[active, "sensor_id"]).max()
+    status["hammer_delta"] = status["sensor_id"].map(peaks).where(status["status"] == rules.ST_WARNING)
     return {
         "now": now.isoformat(), "start": start.isoformat(), "sensors": records(status),
-        "readings": records(rules.mark_anomalies(raw)) if not raw.empty else [],
+        "readings": records(marked),
         "events": records(db.read_events(conn, limit=config.ALERT_LIST_SIZE)),
         "refresh": config.REFRESH_SEC, "gap": config.GAP_SEC,
         "normal": [config.NORMAL_MIN, config.NORMAL_MAX], "unit": config.PRESSURE_UNIT,
+        "hammerThreshold": config.HAMMER_DELTA,
     }
 
 

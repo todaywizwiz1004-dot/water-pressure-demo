@@ -360,7 +360,22 @@ function renderSensorMap(sensors) {
       });
       mapPins.set(sensor.sensor_id, pin);
     }
-    pin.getElement().style.setProperty("--pin-color", colors[statusIndex(sensor.status)] ?? colors[2]);
+    const marker = pin.getElement();
+    marker.style.setProperty("--pin-color", colors[statusIndex(sensor.status)] ?? colors[2]);
+    const delta = sensor.hammer_delta;
+    const hasImpact = Number.isFinite(delta);
+    marker.classList.toggle("sensor-impact", hasImpact);
+    let tooltip = sensor.name;
+    if (hasImpact) {
+      const severity = Math.min(1, Math.max(0, (delta / snapshot.hammerThreshold - 1) / 3));
+      marker.style.setProperty("--impact-size", `${Math.round(41 + 33 * severity)}px`);
+      marker.style.setProperty("--impact-color", `hsl(${Math.round(38 - 36 * severity)} 96% 62%)`);
+      tooltip += ` · 수충격 의심 / 압력 변화 ${formatPressure(delta, snapshot.unit)}`;
+    }
+    if (marker.dataset.impactTooltip !== tooltip) {
+      pin.setTooltipContent(element("span", tooltip));
+      marker.dataset.impactTooltip = tooltip;
+    }
   }
 }
 
@@ -379,11 +394,13 @@ function fitSensorMap(sensors, {focusAlert = false} = {}) {
   });
 }
 
+const isMapAlert = (sensor) => ["경고", "통신 두절"].includes(sensor.status);
+
 function focusAlertMap() {
   if (!alertMapPending || !isLive() || !sensorMap) return;
   alertMapPending = false;
-  const affected = snapshot.sensors.filter((sensor) => ["경고", "통신 두절"].includes(sensor.status));
-  fitSensorMap(affected, {focusAlert: true});
+  const affected = snapshot.sensors.filter(isMapAlert);
+  fitSensorMap(affected.length ? affected : snapshot.sensors, {focusAlert: affected.length > 0});
 }
 
 for (const button of document.querySelectorAll("[data-layout-option]")) {
@@ -411,12 +428,11 @@ async function refresh() {
     if (previous) {
       const changed = snapshot.sensors.filter((sensor) => {
         const before = previous.sensors.find((item) => item.sensor_id === sensor.sensor_id);
-        return before && before.status !== sensor.status && ["경고", "통신 두절"].includes(sensor.status);
+        return before && before.status !== sensor.status && (isMapAlert(before) || isMapAlert(sensor));
       });
-      if (changed.length) {
-        alertMapPending = true;
-        document.dispatchEvent(new CustomEvent("sensor-alert", {detail: changed}));
-      }
+      if (changed.length) alertMapPending = true;
+      const newAlerts = changed.filter(isMapAlert);
+      if (newAlerts.length) document.dispatchEvent(new CustomEvent("sensor-alert", {detail: newAlerts}));
     }
     focusAlertMap();
     $("notice").hidden = true;
