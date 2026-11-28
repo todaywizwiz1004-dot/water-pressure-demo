@@ -1,0 +1,12 @@
+name = "water-pressure-accounts"
+main = "worker.mjs"
+compatibility_date = "2026-11-28"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "water-pressure-accounts"
+database_id = "ec642b81-fdb6-417c-9e3f-5d375a77d886"
+
+[triggers]
+crons = ["17 * * * *"]

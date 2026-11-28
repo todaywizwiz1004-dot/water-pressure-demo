@@ -4,12 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>상수도 압력 관제</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#090f17">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
   <link rel="stylesheet" href="style.css">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
   <script defer src="app.js"></script>
+  <script defer src="cloud-account-config.js"></script>
+  <script defer src="account.js"></script>
+  <script defer src="alert_audio.js"></script>
 </head>
 <body>
   <aside class="rail" aria-label="화면 메뉴">
@@ -19,7 +24,10 @@
     <a href="#history" data-guide="history" aria-label="기록 조회"><span aria-hidden="true">▤</span><small>기록</small></a>
   </aside>
   <main>
-    <header class="top"><p>부천시 가상 관망 <span>시연</span></p><time id="clock" data-guide="clock" tabindex="0"></time></header>
+    <header class="top"><p>부천시 가상 관망 <span>시연</span></p><div class="account-toolbar"><time id="clock" data-guide="clock" tabindex="0"></time>
+      <button class="secondary" id="voice-toggle" type="button" aria-pressed="false" disabled>음성 알림</button>
+      <span id="voice-status" class="screen-reader-status" role="status"></span>
+      <button class="secondary" id="account-open" type="button" hidden>로그인</button></div></header>
     <p id="notice" role="status" hidden></p>
     <section id="live" class="page" data-layout="dashboard">
       <div class="title">
@@ -78,6 +86,20 @@
         <div id="history-events" data-guide="events"></div>
       </article>
     </section>
+  <section id="admin" class="page" hidden>
+    <div class="title"><h1>관리자 설정</h1><a id="admin-back" href="#live">관제로 돌아가기</a></div>
+    <article class="panel">
+      <h2>ElevenLabs 안내 음성</h2>
+      <p>API 키는 음성을 생성하는 동안에만 사용합니다. 생성된 MP3는 모든 관제 화면에서 사용합니다.</p>
+      <form id="admin-voice-form">
+        <label>ElevenLabs API 키<input name="apiKey" type="password" autocomplete="off" maxlength="300" required></label>
+        <label>목소리 ID (선택)<input name="voiceId" maxlength="64" autocomplete="off"></label>
+        <label class="voice-replace"><input name="replace" type="checkbox"> 기존 음성 다시 만들기</label>
+        <button type="submit">음성 생성</button>
+      </form>
+      <p id="admin-voice-status" role="status"></p>
+    </article>
+  </section>
   <aside class="guide" id="guide" aria-label="화면 안내">
     <div class="guide-bubble" id="guide-bubble" hidden>
       <button class="guide-close" id="guide-close" type="button" aria-label="안내 닫기">×</button>
@@ -97,6 +119,27 @@
     </button>
   </aside>
   </main>
+  <dialog id="account" aria-labelledby="account-title">
+    <form method="dialog" class="dialog-head"><h2 id="account-title">계정과 알림</h2><button class="secondary">닫기</button></form>
+    <form id="account-form">
+      <label>아이디<input name="username" autocomplete="username" minlength="3" maxlength="32" required></label>
+      <label>비밀번호<input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
+      <div class="actions"><button>로그인</button><button type="button" class="secondary" id="account-mode">회원가입</button></div>
+    </form>
+    <form id="account-change-password" hidden>
+      <p>관리자 첫 로그인입니다. 새 비밀번호를 설정해 주세요.</p>
+      <label>새 비밀번호<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+      <div class="actions"><button>비밀번호 변경</button></div>
+    </form>
+    <div id="account-settings" hidden>
+      <p id="account-name"></p>
+      <button id="admin-open" type="button" class="secondary" hidden>관리자 페이지</button>
+      <p id="push-summary">수충격 의심과 통신 두절이 발생할 때 이 기기로 알림을 받습니다.</p>
+      <div class="actions"><button id="push-toggle" type="button" disabled>알림 켜기</button>
+        <button id="account-logout" type="button" class="secondary">로그아웃</button></div>
+    </div>
+    <p id="account-message" role="status"></p>
+  </dialog>
   <dialog id="demo">
     <form method="dialog" class="dialog-head"><h2>시연 도구</h2><button class="secondary" aria-label="닫기">닫기</button></form>
     <label>대상 센서<select id="demo-sensor" data-guide="demoSensor"></select></label>

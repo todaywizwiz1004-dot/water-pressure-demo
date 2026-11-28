@@ -6,6 +6,7 @@
 """
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import os
 
 # ── 시각 기준: 한국 시간(UTC+9) ──
 # 인터넷 서버는 보통 영국 기준 시각(UTC)으로 돌아가므로, 어디서 실행해도 한국 시각으로 맞춥니다.
@@ -17,7 +18,10 @@ def now() -> datetime:
     return datetime.now(KST).replace(tzinfo=None, microsecond=0)
 
 # ── 데이터베이스 파일 위치 (이 폴더 안에 water_demo.db 파일 하나로 저장) ──
-DB_PATH = Path(__file__).resolve().parent / "water_demo.db"
+PROJECT_ROOT = Path(__file__).resolve().parent
+DATA_DIR = Path(os.environ["WATER_DATA_DIR"]).resolve() if os.getenv("WATER_DATA_DIR") else PROJECT_ROOT
+DB_PATH = DATA_DIR / "water_demo.db"
+AUDIO_DIR = DATA_DIR / "audio" if DATA_DIR != PROJECT_ROOT else PROJECT_ROOT / "web" / "audio"
 
 # ── 압력 센서 6개 (경기도 부천시 일대, 위치는 임의로 정한 값) ──
 SENSORS = [

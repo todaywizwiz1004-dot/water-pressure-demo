@@ -180,6 +180,12 @@ function setupSensors(sensors) {
     if (id === "history-sensor") $(id).add(new Option("전체 센서", ""));
     for (const item of sensors) $(id).add(new Option(`${item.sensor_id} · ${item.name}`, item.sensor_id));
   }
+  const requestedSensor = new URLSearchParams(location.search).get("sensor");
+  if (requestedSensor && sensors.some((sensor) => sensor.sensor_id === requestedSensor)
+      && !$("sensor").dataset.notificationHandled) {
+    $("sensor").value = requestedSensor;
+    $("sensor").dataset.notificationHandled = "true";
+  }
   const form = $("history-form");
   if (!form.elements.end.value) {
     form.elements.start.value = new Date(Date.parse(snapshot.now + "Z") - 1800000).toISOString().slice(0,16);
@@ -463,7 +469,8 @@ async function showSurge() {
 }
 
 function navigate(requested = location.hash.slice(1)) {
-  const page = ["live","surge","history"].includes(requested) ? requested : "live";
+  const canOpenAdmin = requested === "admin" && document.body.dataset.admin === "true";
+  const page = canOpenAdmin || ["live", "surge", "history"].includes(requested) ? requested : "live";
   for (const node of document.querySelectorAll(".page")) node.hidden = node.id !== page;
   for (const link of document.querySelectorAll(".rail a:not(.brand)")) {
     if (link.hash === `#${page}`) link.setAttribute("aria-current","page");
